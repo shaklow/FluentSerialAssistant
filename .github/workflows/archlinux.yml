@@ -1,0 +1,151 @@
+name: Arch Linux package
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archlinux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Arch Linux x86_64
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:base-devel
+    defaults:
+      run:
+        shell: bash
+    env:
+      QT_QPA_PLATFORM: offscreen
+      XDG_RUNTIME_DIR: /home/builder/runtime
+      PKGEXT: .pkg.tar.zst
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git cmake ninja python desktop-file-utils ttf-dejavu \
+            qt6-base qt6-svg qt6-serialport qt6-5compat qt6-declarative
+
+      - name: Check out sources and submodules
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+
+      # makepkg must run as a regular user. Qt IPC also needs a private runtime directory.
+      - name: Prepare build user
+        run: |
+          useradd --create-home builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          install -d -o builder -g builder "$GITHUB_WORKSPACE/dist"
+          install -d -m700 -o builder -g builder "$XDG_RUNTIME_DIR"
+
+      - name: Build, test and package
+        run: |
+          runuser -u builder -- env \
+            HOME=/home/builder \
+            PKGDEST="$GITHUB_WORKSPACE/dist" \
+            MAKEFLAGS="-j$(nproc)" \
+            CMAKE_BUILD_PARALLEL_LEVEL="$(nproc)" \
+            makepkg --dir packaging/arch --noconfirm --cleanbuild --check
+
+      - name: Install and validate the package
+        run: |
+          packages=(dist/*.pkg.tar.zst)
+          test "${#packages[@]}" -eq 1
+          pacman -U --noconfirm "${packages[0]}"
+          desktop-file-validate /usr/share/applications/io.github.txp666.FluentSerialAssistant.desktop
+
+      - name: Check the installed GUI, CLI and MCP
+        run: |
+          runuser -u builder -- env HOME=/home/builder bash -euo pipefail <<'CHECK'
+          fluent-serial-assistant > /home/builder/app.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 60); do
+            if fluentserial-cli --timeout 1000 ping > /home/builder/ping.json; then
+              break
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              cat /home/builder/app.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ ! -s /home/builder/ping.json ]; then
+            cat /home/builder/app.log
+            exit 1
+          fi
+          python - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+
+          version = Path('packaging/arch/src/build/FluentSerialAssistant-version.txt').read_text().strip()
+          ping = json.loads(Path('/home/builder/ping.json').read_text())
+          assert ping['ok'] and ping['result']['version'] == version, ping
+          request = {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
+              'protocolVersion': '2025-03-26', 'capabilities': {},
+              'clientInfo': {'name': 'arch-package-check', 'version': '1.0'}}}
+          response = subprocess.run(['fluentserial-mcp'], input=json.dumps(request) + '\n',
+                                    text=True, capture_output=True, check=True, timeout=15)
+          info = json.loads(response.stdout)['result']['serverInfo']
+          assert info['name'] == 'fluentserial-mcp' and info['version'] == version, info
+          print(f'Installed GUI, CLI and MCP verified: {version}')
+          PY
+          CHECK
+
+      - name: Generate checksums
+        working-directory: dist
+        run: sha256sum *.pkg.tar.zst > SHA256SUMS
+
+      - name: Upload Arch Linux package
+        uses: actions/upload-artifact@v7
+        with:
+          name: fluent-serial-assistant-archlinux-x86_64-${{ github.sha }}
+          path: |
+            dist/*.pkg.tar.zst
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish x86_64 input for myarchrepo
+    needs: package
+    if: >-
+      github.repository == 'shaklow/FluentSerialAssistant' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the tested package
+        uses: actions/download-artifact@v8
+        with:
+          name: fluent-serial-assistant-archlinux-x86_64-${{ github.sha }}
+          path: dist
+
+      - name: Publish an importable prerelease
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          packages=(fluent-serial-assistant-*-x86_64.pkg.tar.zst)
+          test "${#packages[@]}" -eq 1
+          sha256sum --check --strict SHA256SUMS
+          tag="fluentserial-arch-x86_64-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" "${packages[0]}" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "Arch Linux x86_64 · $GITHUB_SHA" \
+            --notes "Built and tested by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

@@ -1,7 +1,10 @@
+#include "app/control/session_telemetry.h"
 #include "app/core/app_i18n.h"
 #include "app/serial/virtual_serial_pair.h"
+#include "app/view/control_canvas.h"
 #include "app/view/protocol_analysis_window.h"
 #include "app/view/quick_plot_window.h"
+#include "app/view/seekfree_window.h"
 #include "app/view/workbench/workbench_page_internal.h"
 
 using namespace FluentQt;
@@ -14,6 +17,7 @@ void WorkbenchPage::setupSerialSignals()
         m_autoReplyBuffer.clear();
         m_reconnectTimer.stop();
         m_manualDisconnect = false;
+        m_reconnectEligible = true;
         m_rxFrameBuffer.clear();
         m_rxStreamDecoder.reset();
         resetProtocolStreams();
@@ -23,6 +27,8 @@ void WorkbenchPage::setupSerialSignals()
         m_statsTimer.start();
         resetAutoLogSession();
         updateConnectionUi(true);
+        if (m_seekfreeWindow)
+            m_seekfreeWindow->setConnection(true, portName);
         updateRateStats();
         updateAutoLogStatus();
         if (m_saveReceiveCheck->isChecked()) {
@@ -50,12 +56,20 @@ void WorkbenchPage::setupSerialSignals()
         closeAutoLog();
         closeReceiveCapture();
         updateConnectionUi(false);
+        if (m_seekfreeWindow)
+            m_seekfreeWindow->setConnection(false, {});
         updateRateStats();
+        // An asynchronous TCP failure can close an attempt that never connected.
+        // Keep the failure visible and only retry previously established sessions.
+        if (!m_manualDisconnect && !m_reconnectEligible)
+            return;
         if (!m_manualDisconnect && m_autoReconnectCheck && m_autoReconnectCheck->isChecked()) {
             scheduleReconnect();
             return;
         }
-        showInfo(AppI18n::text("连接已关闭"), AppI18n::text("串口已断开"));
+        showInfo(
+            AppI18n::text("连接已关闭"),
+            AppI18n::text(m_lastConfig.portName.contains(QStringLiteral("://")) ? "网络连接已断开" : "串口已断开"));
     });
     connect(&m_serial, &SerialController::dataReceived, this,
             [this](const QByteArray &data) { handleReceivedData(data); });
@@ -64,7 +78,8 @@ void WorkbenchPage::setupSerialSignals()
             if (m_reconnectTimer.isActive()) {
                 return;
             }
-            showError(AppI18n::text("串口错误"), message);
+            showError(AppI18n::text(m_lastConfig.portName.contains(QStringLiteral("://")) ? "网络错误" : "串口错误"),
+                      message);
         }
     });
     connect(VirtualSerialPair::instance(), &VirtualSerialPair::enabledChanged, this, [this](bool enabled) {
@@ -78,8 +93,15 @@ void WorkbenchPage::setupSerialSignals()
 
 void WorkbenchPage::resetProtocolStreams()
 {
+    emit canvasSourceReset();
+    if (m_controlTelemetry)
+        m_controlTelemetry->reset();
+    if (m_seekfreeWindow)
+        m_seekfreeWindow->resetStream();
     for (auto *plot : m_quickPlotWindows)
         plot->resetStream();
+    if (m_canvas)
+        m_canvas->resetStream();
     if (m_protocolAnalysisWindow)
         m_protocolAnalysisWindow->resetStream();
 }
@@ -100,8 +122,12 @@ void WorkbenchPage::refreshPorts()
     }
 
     // Refreshing an unrelated virtual pair must preserve a manually opened device.
-    if (m_serial.isOpen() && selectedIndex < 0) {
-        m_portCombo->addItem(m_serial.portName(), QIcon(), m_serial.portName());
+    const QString customPort = m_serial.isOpen() ? m_serial.portName() : previousPort;
+    const bool networkEndpoint = customPort.startsWith(QStringLiteral("tcp://")) ||
+                                 customPort.startsWith(QStringLiteral("tcp-listen://")) ||
+                                 customPort.startsWith(QStringLiteral("udp://"));
+    if ((m_serial.isOpen() || networkEndpoint) && selectedIndex < 0) {
+        m_portCombo->addItem(customPort, QIcon(), customPort);
         m_portCombo->setCurrentIndex(m_portCombo->count() - 1);
         return;
     }
@@ -176,6 +202,10 @@ void WorkbenchPage::restoreSettings()
     const int portIndex = m_portCombo->findData(portName);
     if (portIndex >= 0) {
         m_portCombo->setCurrentIndex(portIndex);
+    } else if (portName.startsWith(QStringLiteral("tcp://")) || portName.startsWith(QStringLiteral("tcp-listen://")) ||
+               portName.startsWith(QStringLiteral("udp://"))) {
+        m_portCombo->addItem(portName, QIcon(), portName);
+        m_portCombo->setCurrentIndex(m_portCombo->count() - 1);
     } else if (VirtualSerialPair::isVirtualPort(portName)) {
         m_portCombo->setCurrentIndex(-1);
     }
@@ -581,9 +611,14 @@ void WorkbenchPage::applyTerminalFont(const QString &family)
 
 void WorkbenchPage::updateConnectionUi(bool connected)
 {
-    m_connectButton->setText(connected ? AppI18n::text("断开") : AppI18n::text("连接"));
+    const bool connecting = !connected && (m_serial.networkTransport()->isActive() || m_reconnectTimer.isActive());
+    m_connectButton->setText(AppI18n::text(connected ? "断开" : connecting ? "取消连接" : "连接"));
     m_connectButton->setIcon(icon(connected ? FluentIcon::PowerButton : FluentIcon::Connect));
     setControlsEnabledForConnection(connected);
+    if (m_canvas)
+        m_canvas->setConnection(connected);
+    if (connecting)
+        m_portCombo->setEnabled(false);
 }
 
 void WorkbenchPage::updateCounters()

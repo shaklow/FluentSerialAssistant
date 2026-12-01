@@ -8,7 +8,7 @@
 using namespace FluentQt;
 using namespace WorkbenchPagePrivate;
 
-QWidget *WorkbenchPage::createConnectionSection()
+QWidget *WorkbenchPage::createConnectionSection(QHBoxLayout *toolbar)
 {
     auto *section = new ExpandSettingCard(FluentIcon::Connect, AppI18n::text("连接"), QString(), this);
     auto *root = cardBody(section);
@@ -20,13 +20,19 @@ QWidget *WorkbenchPage::createConnectionSection()
     AppUi::setFluentToolTip(m_refreshButton, AppI18n::text("刷新端口"));
     m_refreshButton->setIconSize(QSize(16, 16));
     m_refreshButton->setFixedSize(CompactControlHeight, CompactControlHeight);
-    addFormRow(root, AppI18n::text("端口"), m_portCombo, m_refreshButton);
+    m_portCombo->setAccessibleName(AppI18n::text("端口"));
+    toolbar->addWidget(m_portCombo, 1);
+    toolbar->addWidget(m_refreshButton);
 
     m_baudCombo = new EditableComboBox(section);
     makeCompactControl(m_baudCombo);
     m_baudCombo->addItems(commonBaudRateTexts());
     m_baudCombo->setCurrentText(QStringLiteral("115200"));
-    addFormRow(root, AppI18n::text("波特率"), m_baudCombo);
+    m_baudCombo->setAccessibleName(AppI18n::text("波特率"));
+    AppUi::setFluentToolTip(m_baudCombo, AppI18n::text("波特率"));
+    m_baudCombo->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_baudCombo->setFixedWidth(112);
+    toolbar->addWidget(m_baudCombo);
 
     m_dataBitsCombo = new ComboBox(section);
     makeCompactControl(m_dataBitsCombo);
@@ -64,7 +70,52 @@ QWidget *WorkbenchPage::createConnectionSection()
                                    {&m_rtsCheck, &m_dtrCheck, &m_autoOpenCheck}, section));
 
     m_connectButton = new PrimaryPushButton(icon(FluentIcon::Connect), AppI18n::text("连接"), section);
-    root->addWidget(m_connectButton);
+    m_connectButton->setFixedHeight(CompactControlHeight);
+    toolbar->addWidget(m_connectButton);
+
+    auto *tools = new QHBoxLayout;
+    auto *network = new PushButton(AppI18n::text("网络连接"), section);
+    network->setObjectName(QStringLiteral("networkConnectionButton"));
+    auto *seekfree = new PushButton(AppI18n::text("逐飞工具"), section);
+    seekfree->setObjectName(QStringLiteral("seekfreeToolsButton"));
+    network->setFixedHeight(CompactControlHeight);
+    toolbar->addWidget(network);
+    tools->addWidget(seekfree);
+    root->addLayout(tools);
+    connect(network, &PushButton::clicked, this, &WorkbenchPage::showNetworkConnectionDialog);
+    connect(seekfree, &PushButton::clicked, this, &WorkbenchPage::showSeekFreeWindow);
+
+    auto *peerRow = new QWidget(section);
+    auto *peersLayout = new QHBoxLayout(peerRow);
+    peersLayout->setContentsMargins(0, 0, 0, 0);
+    peersLayout->addWidget(new QLabel(AppI18n::text("客户端"), peerRow));
+    auto *peers = new ComboBox(peerRow);
+    peers->setObjectName(QStringLiteral("networkPeerSelector"));
+    peersLayout->addWidget(peers, 1);
+    root->addWidget(peerRow);
+    peerRow->hide();
+    auto *transport = m_serial.networkTransport();
+    connect(transport, &NetworkTransport::opening, this, [this]() {
+        m_connectButton->setText(AppI18n::text("取消连接"));
+        m_portCombo->setEnabled(false);
+    });
+    const auto updatePeers = [this, peers, peerRow, transport]() {
+        const QString selected = transport->isActive() ? peers->currentData().toString() : QString();
+        QSignalBlocker blocker(peers);
+        peers->clear();
+        peers->addItem(AppI18n::text("全部客户端"), QIcon(), QString());
+        for (const auto &peer : transport->peers())
+            peers->addItem(peer, QIcon(), peer);
+        if (!selected.isEmpty() && peers->findData(selected) < 0)
+            peers->addItem(selected + QStringLiteral(" (offline)"), QIcon(), selected);
+        peers->setCurrentIndex(qMax(0, peers->findData(selected)));
+        transport->selectPeer(selected);
+        peerRow->setVisible(m_serial.portName().startsWith(QStringLiteral("tcp-listen://")) && transport->isActive());
+    };
+    connect(transport, &NetworkTransport::peersChanged, this, updatePeers);
+    connect(transport, &NetworkTransport::opened, this, updatePeers);
+    connect(peers, &ComboBox::currentIndexChanged, this,
+            [peers, transport]() { transport->selectPeer(peers->currentData().toString()); });
 
     connect(m_refreshButton, &ToolButton::clicked, this, &WorkbenchPage::refreshPorts);
     connect(m_connectButton, &PrimaryPushButton::clicked, this, &WorkbenchPage::onConnectClicked);
@@ -567,7 +618,6 @@ QWidget *WorkbenchPage::createSendSettingsSection()
     m_lineEndingCombo->addItem(QStringLiteral("LF"), QIcon(), QStringLiteral("lf"));
     m_lineEndingCombo->addItem(QStringLiteral("CRLF"), QIcon(), QStringLiteral("crlf"));
     m_lineEndingCombo->setCurrentIndex(0);
-    addFormRow(root, AppI18n::text("换行"), m_lineEndingCombo);
 
     m_sendEncodingCombo = new ComboBox(section);
     addEncodingOptions(m_sendEncodingCombo);
@@ -696,9 +746,13 @@ QWidget *WorkbenchPage::createSendSettingsSection()
         renderTerminal();
     });
     connect(m_loopCheck, &CheckBox::toggled, this, &WorkbenchPage::onLoopChanged);
-    connect(m_autoReconnectCheck, &CheckBox::toggled, this, [](bool checked) {
+    connect(m_autoReconnectCheck, &CheckBox::toggled, this, [this](bool checked) {
         AppSettings settings;
         settings.setValue(QStringLiteral("serial/autoReconnect"), checked);
+        if (!checked) {
+            m_reconnectTimer.stop();
+            updateConnectionUi(m_serial.isOpen());
+        }
     });
     connect(m_loopIntervalEdit, &LineEdit::textChanged, this, [this](const QString &) {
         if (m_loopTimer.isActive()) {

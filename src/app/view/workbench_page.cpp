@@ -1,11 +1,14 @@
+#include "app/control/session_telemetry.h"
 #include "app/core/app_i18n.h"
 #include "app/core/script_runner.h"
 #include "app/view/quick_plot_window.h"
+#include "app/view/seekfree_window.h"
 #include "app/view/workbench/workbench_page_internal.h"
 
 #include <QtCore/QPointer>
 #include <QtCore/QThread>
 #include <QtGui/QHideEvent>
+#include <QtWidgets/QDialog>
 
 using namespace FluentQt;
 using namespace WorkbenchPagePrivate;
@@ -25,7 +28,7 @@ WorkbenchPage::WorkbenchPage(QWidget *parent, bool restoreSavedSession, bool all
               false)
 {
     contentLayout()->setAlignment(Qt::Alignment());
-    contentLayout()->addWidget(createWorkbench(), 1);
+    contentLayout()->addWidget(createWorkspace(), 1);
     reloadTerminalColors();
 
     setupSerialSignals();
@@ -115,6 +118,12 @@ WorkbenchPage::WorkbenchPage(QWidget *parent, bool restoreSavedSession, bool all
 }
 WorkbenchPage::~WorkbenchPage()
 {
+    // Closing the port emits a reset. Child tabs can be destroyed after their tab container.
+    disconnect(this, &WorkbenchPage::canvasSourceBytes, nullptr, nullptr);
+    disconnect(this, &WorkbenchPage::canvasSourceReset, nullptr, nullptr);
+    if (m_seekfreePopout)
+        m_seekfreePopout->close();
+    delete m_seekfreeWindow.data();
     openWorkbenchPages().removeAll(this);
     const auto plotWindows = m_quickPlotWindows;
     m_quickPlotWindows.clear();
@@ -148,10 +157,7 @@ WorkbenchPage::~WorkbenchPage()
     m_serial.closePort();
 }
 
-void WorkbenchPage::reloadTerminalColors()
-{
-    applyTerminalColorConfig(AppTerminal::loadColorConfig());
-}
+void WorkbenchPage::reloadTerminalColors() { applyTerminalColorConfig(AppTerminal::loadColorConfig()); }
 
 void WorkbenchPage::publishSharedList(SharedList list) const
 {

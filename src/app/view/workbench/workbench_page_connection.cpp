@@ -11,13 +11,15 @@ void WorkbenchPage::scheduleReconnect()
         m_reconnectTimer.stop();
         return;
     }
-    if (m_lastConfig.portName.isEmpty() || m_manualDisconnect || !m_autoReconnectCheck->isChecked()) {
+    if (m_lastConfig.portName.isEmpty() || m_manualDisconnect || !m_reconnectEligible ||
+        !m_autoReconnectCheck->isChecked()) {
         return;
     }
     if (!m_reconnectTimer.isActive()) {
         m_reconnectTimer.start();
+        showWarning(AppI18n::text("连接中断"), AppI18n::text("正在尝试自动重连"));
     }
-    showWarning(AppI18n::text("连接中断"), AppI18n::text("正在尝试自动重连"));
+    updateConnectionUi(false);
 }
 
 void WorkbenchPage::attemptReconnect()
@@ -26,11 +28,12 @@ void WorkbenchPage::attemptReconnect()
         m_reconnectTimer.stop();
         return;
     }
-    if (m_serial.isOpen()) {
+    if (m_serial.isOpen() || m_serial.networkTransport()->isActive()) {
         m_reconnectTimer.stop();
         return;
     }
-    if (m_lastConfig.portName.isEmpty() || !m_autoReconnectCheck->isChecked()) {
+    if (m_lastConfig.portName.isEmpty() || m_manualDisconnect || !m_reconnectEligible ||
+        !m_autoReconnectCheck->isChecked()) {
         m_reconnectTimer.stop();
         return;
     }
@@ -41,10 +44,8 @@ void WorkbenchPage::attemptReconnect()
 
 void WorkbenchPage::onConnectClicked()
 {
-    if (m_serial.isOpen()) {
-        m_manualDisconnect = true;
-        m_reconnectTimer.stop();
-        m_serial.closePort();
+    if (m_serial.isOpen() || m_serial.networkTransport()->isActive() || m_reconnectTimer.isActive()) {
+        controlDisconnect();
         return;
     }
 
@@ -62,6 +63,8 @@ void WorkbenchPage::onConnectClicked()
     }
 
     m_manualDisconnect = false;
+    m_reconnectEligible = false;
+    m_reconnectTimer.stop();
     m_lastConfig = config;
     m_serial.openPort(config);
 }

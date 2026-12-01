@@ -157,8 +157,22 @@ MCP 服务遵循官方的 [stdio 传输](https://modelcontextprotocol.io/specifi
 | `protocol_list` | 获取二进制协议模板 |
 | `protocol_select` | 选择并启用协议模板 |
 | `plot_open` | 打开实时曲线，配置文本/JSON 字段筛选或二进制字段解码 |
+| `telemetry_configure` | 按会话开启采集，支持逐飞 V1/V2、FireWater、JustFloat 和逐行键值回报，可选择 VOFA+ 图像 ID |
+| `telemetry_read` | 分页读取带时间戳和通道名的结构化采样 |
+| `seekfree_set_parameter` | 向逐飞 V1/V2 的 1–8 号参数通道发送 Float32，返回线上数值及发送前的遥测游标 |
+| `telemetry_check_value` | 在发送游标之后查找固件回报的字段，与目标值比较 |
+| `telemetry_get_image` | 获取逐飞摄像头或指定 VOFA+ 图像的最新 PNG 预览以及原始分辨率 |
 
 工具调用同时返回 MCP `content` 和 `structuredContent`，业务错误通过 `isError: true` 返回，方便模型自行修正参数。
+
+### 调参与反馈
+
+1. 调用 `telemetry_configure`。如果固件回报 `kp:1.25\n` 之类的 UTF-8 键值文本，选择 `keyValue`。如果参数实际值随 VOFA+ 或逐飞波形回报，选择对应协议，并明确它所在的 `CHn`。
+2. 逐飞使用 `seekfree_set_parameter`，例如 `{"protocol":"seekFreeV2","channel":2,"value":1.25}`。自定义文本或二进制指令继续使用 `serial_send_text` 或 `serial_send_hex`。保存发送响应中的 `telemetryCursor`。
+3. 用 `telemetry_check_value` 传入 `after`（刚保存的游标）、`field`（例如 `kp` 或实际的 `CHn`）、`expected` 和可选的绝对误差 `tolerance`。结果为 `matched`、`different`、`pending` 或 `historyLost`。只有能代表设备实际参数的字段才可用于确认。固件需要主动回报，或者响应你发送的读取指令。逐飞波形通道和参数编号的对应关系由固件定义。
+4. 调用 `telemetry_read` 读取调参后的波形。传入 `after` 从旧到新分页，每次最多 64 个采样，下一页使用返回的 `nextCursor`。省略 `after` 时读取最近采样。每个会话缓存最近 512 个采样，重新连接或切换协议时清空。采集结束可用 `telemetry_configure` 选择 `off`。
+
+采集从配置成功时开始，可在画布关闭时运行。`telemetry_get_image` 把图像作为 MCP `image` 内容返回，长边最多 384 像素。`structuredContent` 提供时间、图像 ID 和原始尺寸。
 
 ## IPC 协议
 

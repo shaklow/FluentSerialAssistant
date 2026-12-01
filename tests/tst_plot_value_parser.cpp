@@ -58,6 +58,114 @@ class PlotValueParserTest : public QObject
     Q_OBJECT
 
   private slots:
+    void fireWaterWaitsForNewlineAndKeepsChannelPositions()
+    {
+        const auto config = parser(Protocol::FireWater, {QStringLiteral("ch2")});
+        AppPlot::TelemetryStream stream;
+        QVERIFY(stream.append(config, "loop42: 1.25,").isEmpty());
+        const auto samples = stream.append(config, "-2.5e1\r\nbad:1,err\nimage:2,4\n3,4\n5,");
+        QCOMPARE(samples.size(), 2);
+        QCOMPARE(names(samples.first()), QStringList{QStringLiteral("CH2")});
+        QCOMPARE(values(samples.first()), QVector<double>{-25.0});
+        QCOMPARE(values(samples.last()), QVector<double>{4.0});
+        QCOMPARE(values(stream.append(config, "6\n").at(0)), QVector<double>{6.0});
+    }
+
+    void justFloatSplitsOnBinaryTailAcrossReads()
+    {
+        const auto config = parser(Protocol::JustFloat);
+        AppPlot::TelemetryStream stream;
+        QVERIFY(stream.append(config, QByteArray::fromHex("0000")).isEmpty());
+        QVERIFY(stream.append(config, QByteArray::fromHex("803F000020C0000080")).isEmpty());
+        const auto samples = stream.append(config, QByteArray::fromHex("7F0100C07F000040400000807Faa0000807F"));
+        QCOMPARE(samples.size(), 2);
+        QCOMPARE(values(samples.first()), QVector<double>({1.0, -2.5}));
+        QCOMPARE(names(samples.last()), QStringList{QStringLiteral("CH2")});
+        QCOMPARE(values(samples.last()), QVector<double>{3.0});
+    }
+
+    void vofaImagesDoNotBecomeWaveformSamples_data()
+    {
+        QTest::addColumn<int>("protocol");
+        QTest::addColumn<QByteArray>("imageHeader");
+        QTest::addColumn<QByteArray>("sampleBefore");
+        QTest::addColumn<QByteArray>("sampleAfter");
+        QTest::newRow("FireWater") << int(Protocol::FireWater) << QByteArray("image:2,8,4,2,24\r\n")
+                                    << QByteArray("1,2\n") << QByteArray("3,4\n");
+        QTest::newRow("JustFloat")
+            << int(Protocol::JustFloat)
+            << QByteArray::fromHex("02000000080000000400000002000000180000000000807F0000807F")
+            << QByteArray::fromHex("0000803F000000400000807F")
+            << QByteArray::fromHex("00004040000080400000807F");
+    }
+
+    void vofaImagesDoNotBecomeWaveformSamples()
+    {
+        QFETCH(int, protocol);
+        QFETCH(QByteArray, imageHeader);
+        QFETCH(QByteArray, sampleBefore);
+        QFETCH(QByteArray, sampleAfter);
+        const QByteArray pixels = QByteArray::fromHex("310A320A0000807F");
+        const QByteArray wire = sampleBefore + imageHeader + pixels + sampleAfter;
+        const auto config = parser(Protocol(protocol));
+
+        for (qsizetype split = 0; split <= wire.size(); ++split) {
+            AppPlot::TelemetryStream stream;
+            QVector<AppPlot::VofaImageHeader> images;
+            QByteArray payload;
+            const auto receiveImage = [&images, &payload](const AppPlot::VofaImageHeader &header, QByteArrayView bytes) {
+                images.append(header);
+                payload = bytes.toByteArray();
+            };
+            auto samples = stream.append(config, wire.left(split), receiveImage);
+            samples += stream.append(config, wire.mid(split), receiveImage);
+            QCOMPARE(images.size(), 1);
+            QCOMPARE(images.first().id, 2);
+            QCOMPARE(images.first().width, 4);
+            QCOMPARE(images.first().height, 2);
+            QCOMPARE(images.first().format, 24);
+            QCOMPARE(payload, pixels);
+            QCOMPARE(samples.size(), 2);
+            QCOMPARE(values(samples.first()), QVector<double>({1, 2}));
+            QCOMPARE(values(samples.last()), QVector<double>({3, 4}));
+
+            AppPlot::TelemetryStream waveformOnly;
+            auto withoutImages = waveformOnly.append(config, wire.left(split));
+            withoutImages += waveformOnly.append(config, wire.mid(split));
+            QCOMPARE(withoutImages.size(), 2);
+            QCOMPARE(values(withoutImages.last()), QVector<double>({3, 4}));
+        }
+    }
+
+    void justFloatMetadataShapeNeedsBothTerminators()
+    {
+        AppPlot::TelemetryStream stream;
+        const auto config = parser(Protocol::JustFloat);
+        const auto metadataLikeWave =
+            QByteArray::fromHex("02000000080000000400000002000000180000000000807F");
+        QVERIFY(stream.append(config, metadataLikeWave).isEmpty());
+        const auto waves = stream.append(config, QByteArray::fromHex("0000803F0000807F"));
+        QCOMPARE(waves.size(), 2);
+        QCOMPARE(waves.first().size(), 5);
+        QCOMPARE(values(waves.last()), QVector<double>{1.0});
+    }
+
+    void telemetryRecoversAfterAnOversizedOrResetStream()
+    {
+        const auto config = parser(Protocol::JustFloat);
+        AppPlot::TelemetryStream stream;
+        QVERIFY(stream.append(config, QByteArray(70000, 'x') + QByteArray::fromHex("000080")).isEmpty());
+        const auto tailAndFrame = QByteArray::fromHex("7F0000803F0000807F");
+        const auto recovered = stream.append(config, tailAndFrame);
+        QCOMPARE(recovered.size(), 1);
+        QCOMPARE(values(recovered.first()), QVector<double>{1.0});
+        QVERIFY(stream.append(config, QByteArray::fromHex("FF")).isEmpty());
+        stream.reset();
+        const auto afterReset = stream.append(config, tailAndFrame.mid(1));
+        QCOMPARE(afterReset.size(), 1);
+        QCOMPARE(values(afterReset.first()), QVector<double>{1.0});
+    }
+
     void numbersTakeEveryNumberOnEachLine()
     {
         const auto samples = AppPlot::extractSamples(parser(Protocol::Numbers),

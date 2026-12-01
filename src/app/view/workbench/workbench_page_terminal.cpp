@@ -1,8 +1,11 @@
 #include "app/core/app_i18n.h"
 #include "app/view/protocol_analysis_window.h"
+#include "app/view/raw_data_view.h"
+#include "app/view/seekfree_window.h"
 #include "app/view/workbench/workbench_page_internal.h"
 
 #include <QtGui/QTextBlock>
+#include <QtWidgets/QStackedWidget>
 
 using namespace FluentQt;
 using namespace WorkbenchPagePrivate;
@@ -299,6 +302,11 @@ void WorkbenchPage::handleReceivedData(const QByteArray &data)
         return;
     }
 
+    if (m_seekfreeWindow)
+        m_seekfreeWindow->feed(data);
+    m_rawDataView->append(data, false);
+    appendTelemetryBytes(data);
+
     // Record the data before reacting to it, so a reply sent by a macro step or
     // an auto-reply rule is logged after the request that triggered it.
     if (!m_autoFrameBreakCheck || !m_autoFrameBreakCheck->isChecked()) {
@@ -445,6 +453,8 @@ void WorkbenchPage::appendRecord(RecordDirection direction, const QByteArray &da
     if (data.isEmpty()) {
         return;
     }
+    if (direction == RecordDirection::Tx)
+        m_rawDataView->append(data, true);
     // Sending ends the frame being received by timeout, so an auto-reply or a
     // macro step is logged after the request it answers.
     if (direction == RecordDirection::Tx && !m_rxFrameBuffer.isEmpty() && m_autoFrameBreakCheck &&
@@ -521,6 +531,7 @@ void WorkbenchPage::trimRecords()
 
 void WorkbenchPage::clearTerminal()
 {
+    m_rawDataView->clear();
     m_rxFrameBuffer.clear();
     m_terminalStartRecord = m_records.size();
     m_pendingRecordIndexes.clear();
@@ -904,7 +915,8 @@ void WorkbenchPage::selectTerminalSearchMatch()
 
 void WorkbenchPage::flushPendingLines()
 {
-    if (m_pauseCheck->isChecked() || m_pendingRecordIndexes.isEmpty()) {
+    if (m_pauseCheck->isChecked() || m_terminalDisplay->currentWidget() != m_terminalView ||
+        m_pendingRecordIndexes.isEmpty()) {
         return;
     }
     const TerminalSearchQuery query = terminalSearchQuery();

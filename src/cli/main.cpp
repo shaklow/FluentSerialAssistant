@@ -79,7 +79,7 @@ int main(int argc, char *argv[])
     parser.addOption({QStringLiteral("name"), QStringLiteral("Protocol template name"), QStringLiteral("value")});
     parser.addOption({QStringLiteral("disable"), QStringLiteral("Select the protocol template but disable parsing")});
     parser.addOption({QStringLiteral("plot-protocol"),
-                      QStringLiteral("Plot protocol: numbers, delimited, keyValue, json, or binary"),
+                      QStringLiteral("Plot protocol: numbers, delimited, keyValue, json, binary, fireWater, or justFloat"),
                       QStringLiteral("name"), QStringLiteral("numbers")});
     parser.addOption({QStringLiteral("plot-field"),
                       QStringLiteral("Only plot a named field; repeat the option for multiple fields"),

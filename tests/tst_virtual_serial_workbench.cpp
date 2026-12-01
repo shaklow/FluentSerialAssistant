@@ -1,6 +1,8 @@
 #include "app/core/app_settings.h"
 #include "app/core/script_runner.h"
 #include "app/serial/virtual_serial_pair.h"
+#include "app/view/canvas_card.h"
+#include "app/view/control_canvas.h"
 #include "app/view/protocol_analysis_window.h"
 #include "app/view/quick_plot_window.h"
 #include "app/view/settings_page.h"
@@ -13,6 +15,8 @@
 #include <QtCore/QTranslator>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QDialog>
 
 class VirtualSerialWorkbenchTest : public QObject
 {
@@ -127,6 +131,115 @@ class VirtualSerialWorkbenchTest : public QObject
         connectUi(*second, VirtualSerialPair::portBName());
         QVERIFY(first->controlStatus().connected);
         QVERIFY(second->controlStatus().connected);
+    }
+
+    void floatingSessionKeepsConnectionAndCanvasRoutes()
+    {
+        VirtualSerialPair::instance()->setEnabled(true);
+        WorkbenchSessionsPage sessions;
+        sessions.resize(1200, 760);
+        sessions.show();
+        auto *tabs = sessions.findChild<FluentQt::TabWidget *>();
+        QVERIFY(tabs);
+        tabs->tabAddRequested();
+        auto *first = dynamic_cast<WorkbenchPage *>(sessions.controlSession(QStringLiteral("session-1")));
+        auto *second = dynamic_cast<WorkbenchPage *>(sessions.controlSession(QStringLiteral("session-2")));
+        QVERIFY(first && second);
+        connectUi(*first, VirtualSerialPair::portAName());
+        connectUi(*second, VirtualSerialPair::portBName());
+        QVERIFY(first->controlStatus().connected && second->controlStatus().connected);
+        QVERIFY(sessions.selectControlSession(QStringLiteral("session-2")));
+        second->showControlCanvas();
+        auto *add = second->m_canvas->findChild<QToolButton *>(QStringLiteral("canvasAdd"));
+        QVERIFY(add);
+        add->click();
+        auto *widgetMenu = add->findChild<FluentQt::RoundMenu *>(QStringLiteral("canvasWidgetMenu"));
+        QVERIFY(widgetMenu);
+        for (auto *action : widgetMenu->menuActions()) {
+            if (action->text() == CanvasCard::kindTitle(CanvasCard::Kind::Value))
+                action->trigger();
+        }
+        widgetMenu->hide();
+        auto *card = second->m_canvas->findChild<CanvasCard *>();
+        QVERIFY(card);
+        QTimer::singleShot(0, card, []() {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog)
+                return;
+            auto *picker = dialog->findChild<FluentQt::ComboBox *>(QStringLiteral("canvasSource"));
+            auto *save = dialog->findChild<QPushButton *>(QStringLiteral("canvasCardSave"));
+            if (!picker || !save) {
+                dialog->reject();
+                return;
+            }
+            picker->setCurrentIndex(picker->findData(QStringLiteral("session-1")));
+            save->click();
+        });
+        card->findChild<QToolButton *>(QStringLiteral("canvasCardSettings"))->click();
+        QCOMPARE(card->source(), QStringLiteral("session-1"));
+        auto *value = card->findChild<QLabel *>(QStringLiteral("canvasValue"));
+        QVERIFY(value);
+
+        const auto popOut = [tabs](int index) {
+            auto *page = tabs->widget(index)->findChild<WorkbenchPage *>();
+            auto *item = tabs->tabBar()->tabItem(index);
+            item->customContextMenuRequested(QPoint(12, 12));
+            auto *menu = tabs->widget(index)->findChild<FluentQt::RoundMenu *>();
+            if (!menu)
+                return static_cast<QWidget *>(nullptr);
+            auto *action = menu->findChild<QAction *>(QStringLiteral("popOutSessionAction"));
+            if (action)
+                action->trigger();
+            menu->hide();
+            return page && page->window()->objectName() == QLatin1String("workbenchSessionPopout") ? page->window()
+                                                                                                  : nullptr;
+        };
+
+        QString error;
+        QVERIFY(second->controlSendBytes("17\n", {}, &error));
+        QTRY_COMPARE(value->text(), QStringLiteral("17"));
+        QCOMPARE(first->controlStatus().receivedBytes, 3);
+        QWidget *const firstTab = tabs->widget(0);
+        QPointer<QWidget> floating = popOut(0);
+        QVERIFY(floating && floating->isWindow() && floating->isVisible());
+        QVERIFY(!floating->parentWidget());
+        QCOMPARE(first->window(), floating.data());
+        QCOMPARE(tabs->widget(0), firstTab);
+        QCOMPARE(sessions.controlSessions().size(), 2);
+        QVERIFY(sessions.selectControlSession(QStringLiteral("session-1")));
+        QCOMPARE(sessions.controlSession(), static_cast<AppControl::SessionControl *>(first));
+        QCOMPARE(first->controlRecords(1, QStringLiteral("rx")).first().bytes, QByteArray("17\n"));
+
+        QVERIFY(sessions.selectControlSession(QStringLiteral("session-2")));
+        QVERIFY(floating->isVisible());
+        QVERIFY(second->controlSendBytes("29\n", {}, &error));
+        QTRY_COMPARE(first->controlStatus().receivedBytes, 6);
+        QVERIFY(second->m_canvas->isVisible());
+        QTRY_COMPARE(value->text(), QStringLiteral("29"));
+        QVERIFY(floating->close());
+        QCOMPARE(first->parentWidget(), firstTab);
+        QVERIFY(first->controlStatus().connected);
+        QCOMPARE(sessions.controlSession(QStringLiteral("session-1")), static_cast<AppControl::SessionControl *>(first));
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QVERIFY(!floating);
+
+        floating = popOut(0);
+        QVERIFY(floating);
+        auto *dock = floating->findChild<QPushButton *>(QStringLiteral("dockWorkbenchSession"));
+        QVERIFY(dock);
+        dock->click();
+        QCOMPARE(first->parentWidget(), firstTab);
+        QVERIFY(first->controlStatus().connected);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+
+        floating = popOut(0);
+        QVERIFY(floating);
+        QPointer<WorkbenchPage> closing = first;
+        tabs->tabCloseRequested(0);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QVERIFY(!closing && !floating);
+        QCOMPARE(sessions.controlSessions().size(), 1);
+        QVERIFY(!sessions.controlSession(QStringLiteral("session-1")));
     }
 
     void reconnectingDiscardsPartialProtocolFramesAndKeepsHistory()

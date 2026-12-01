@@ -201,6 +201,7 @@ class AutoReplyTest : public QObject
     void wheelScrollsTheRuleListBeforeTheSidePanel()
     {
         WorkbenchPage page(nullptr, false, false);
+        page.m_sidebarToggle->setChecked(true);
         for (int number = 1; number <= 8; ++number) {
             addRule(page, number);
         }

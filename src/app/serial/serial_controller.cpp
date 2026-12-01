@@ -38,6 +38,11 @@ QString SerialPortDescriptor::detailText() const
 
 SerialController::SerialController(QObject *parent) : QObject(parent)
 {
+    connect(&m_network, &NetworkTransport::opened, this, &SerialController::opened);
+    connect(&m_network, &NetworkTransport::closed, this, &SerialController::closed);
+    connect(&m_network, &NetworkTransport::dataReceived, this, &SerialController::dataReceived);
+    connect(&m_network, &NetworkTransport::bytesWritten, this, &SerialController::writeQueued);
+    connect(&m_network, &NetworkTransport::errorOccurred, this, &SerialController::errorOccurred);
     connect(&m_port, &QSerialPort::readyRead, this, [this]() {
         const QByteArray data = m_port.readAll();
         if (!data.isEmpty()) {
@@ -59,6 +64,8 @@ SerialController::SerialController(QObject *parent) : QObject(parent)
 
 SerialController::~SerialController()
 {
+    disconnect(&m_network, nullptr, this, nullptr);
+    m_network.close();
     if (m_virtualOpen) {
         VirtualSerialPair::instance()->release(this);
     }
@@ -94,25 +101,36 @@ QList<SerialPortDescriptor> SerialController::availablePorts()
     return descriptors;
 }
 
-bool SerialController::isOpen() const { return m_virtualOpen || m_port.isOpen(); }
+bool SerialController::isOpen() const { return m_network.isOpen() || m_virtualOpen || m_port.isOpen(); }
 
 QString SerialController::portName() const
 {
+    if (m_network.isActive())
+        return m_network.endpoint();
     return m_virtualPortName.isEmpty() ? m_port.portName() : m_virtualPortName;
 }
 
 QString SerialController::errorString() const
 {
+    if (m_networkSelected)
+        return m_network.errorString();
     return m_virtualPortName.isEmpty() ? m_port.errorString() : m_virtualError;
 }
 
 bool SerialController::openPort(const SerialPortConfig &config)
 {
-    if (isOpen()) {
+    if (isOpen() || m_network.isActive()) {
         closePort();
     }
 
     m_virtualError.clear();
+    m_networkSelected = config.portName.startsWith(QStringLiteral("tcp://")) ||
+                        config.portName.startsWith(QStringLiteral("tcp-listen://")) ||
+                        config.portName.startsWith(QStringLiteral("udp://"));
+    if (m_networkSelected) {
+        m_virtualPortName.clear();
+        return m_network.open(config.portName);
+    }
     if (VirtualSerialPair::isVirtualPort(config.portName)) {
         m_virtualPortName = config.portName;
         if (!VirtualSerialPair::instance()->acquire(config.portName, this, &m_virtualError)) {
@@ -148,6 +166,10 @@ bool SerialController::openPort(const SerialPortConfig &config)
 
 void SerialController::closePort()
 {
+    if (m_network.isActive()) {
+        m_network.close();
+        return;
+    }
     if (m_virtualOpen) {
         m_virtualOpen = false;
         VirtualSerialPair::instance()->release(this);
@@ -169,6 +191,8 @@ bool SerialController::writeData(const QByteArray &data, QString *error)
         }
         return false;
     }
+    if (m_network.isActive())
+        return m_network.write(data, error);
     if (m_virtualOpen) {
         if (!VirtualSerialPair::instance()->write(this, data, &m_virtualError)) {
             if (error) {
@@ -194,11 +218,14 @@ bool SerialController::writeData(const QByteArray &data, QString *error)
     return true;
 }
 
-qint64 SerialController::bytesToWrite() const { return m_virtualOpen ? 0 : m_port.bytesToWrite(); }
+qint64 SerialController::bytesToWrite() const
+{
+    return m_network.isActive() ? m_network.bytesToWrite() : m_virtualOpen ? 0 : m_port.bytesToWrite();
+}
 
 bool SerialController::setRequestToSend(bool enabled)
 {
-    if (m_virtualOpen) {
+    if (m_virtualOpen || m_network.isActive()) {
         return true;
     }
     if (!m_port.isOpen()) {
@@ -213,7 +240,7 @@ bool SerialController::setRequestToSend(bool enabled)
 
 bool SerialController::setDataTerminalReady(bool enabled)
 {
-    if (m_virtualOpen) {
+    if (m_virtualOpen || m_network.isActive()) {
         return true;
     }
     if (!m_port.isOpen()) {

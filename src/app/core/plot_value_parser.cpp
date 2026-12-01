@@ -5,10 +5,13 @@
 #include <QtCore/QJsonParseError>
 #include <QtCore/QJsonValue>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QtEndian>
 
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <optional>
+#include <utility>
 
 namespace {
 
@@ -159,6 +162,91 @@ AppPlot::PlotSample extractDelimited(const QString &text)
         if (ok && std::isfinite(value)) {
             values.append({QString(), value});
         }
+    }
+    return values;
+}
+
+QString channelName(int index) { return QStringLiteral("CH%1").arg(index + 1); }
+
+std::optional<AppPlot::VofaImageHeader> fireWaterImageHeader(QByteArrayView frame)
+{
+    const qsizetype colon = frame.indexOf(':');
+    if (colon < 0 || frame.first(colon).trimmed().compare(QByteArrayView("image"), Qt::CaseInsensitive) != 0)
+        return std::nullopt;
+    const auto fields = frame.sliced(colon + 1).toByteArray().split(',');
+    if (fields.size() != 5)
+        return std::nullopt;
+    qint32 values[5];
+    for (int i = 0; i < 5; ++i) {
+        bool ok = false;
+        values[i] = fields.at(i).toInt(&ok);
+        if (!ok)
+            return std::nullopt;
+    }
+    if (values[0] < 0 || values[1] <= 0)
+        return std::nullopt;
+    return AppPlot::VofaImageHeader{values[0], values[1], values[2], values[3], values[4]};
+}
+
+std::optional<AppPlot::VofaImageHeader> justFloatImageHeader(QByteArrayView frame)
+{
+    constexpr qsizetype WordSize = sizeof(qint32);
+    if (frame.size() != 5 * WordSize)
+        return std::nullopt;
+    qint32 fields[5];
+    for (int i = 0; i < 5; ++i)
+        fields[i] = qFromLittleEndian<qint32>(frame.data() + i * WordSize);
+    const AppPlot::VofaImageHeader header{fields[0], fields[1], fields[2], fields[3], fields[4]};
+    if (header.id < 0 || header.size <= 0 || header.format < 1 || header.format > 34)
+        return std::nullopt;
+    const bool fileFormat = header.format >= 25;
+    if ((header.width <= 0 && !(fileFormat && header.width == -1)) ||
+        (header.height <= 0 && !(fileFormat && header.height == -1)))
+        return std::nullopt;
+    return header;
+}
+
+AppPlot::PlotSample extractFireWaterFrame(QByteArrayView bytes)
+{
+    const QString text = QString::fromUtf8(bytes);
+    QStringView remaining(text);
+    const qsizetype colon = remaining.indexOf(u':');
+    if (colon >= 0) {
+        if (remaining.first(colon).trimmed().compare(u"image", Qt::CaseInsensitive) == 0)
+            return {};
+        remaining = remaining.sliced(colon + 1);
+    }
+
+    AppPlot::PlotSample values;
+    for (int index = 0; ; ++index) {
+        const qsizetype comma = remaining.indexOf(u',');
+        const QStringView token = comma < 0 ? remaining : remaining.first(comma);
+        bool ok = false;
+        const double number = token.trimmed().toDouble(&ok);
+        if (!ok || !std::isfinite(number))
+            return {};
+        if (index < AppPlot::MaximumChannels)
+            values.append({channelName(index), number});
+        if (comma < 0)
+            return values;
+        remaining = remaining.sliced(comma + 1);
+    }
+}
+
+AppPlot::PlotSample extractJustFloatFrame(QByteArrayView bytes)
+{
+    constexpr auto FloatBytes = qsizetype(sizeof(quint32));
+    if (bytes.size() % FloatBytes)
+        return {};
+    AppPlot::PlotSample values;
+    const int count = int(qMin<qsizetype>(bytes.size() / FloatBytes, AppPlot::MaximumChannels));
+    values.reserve(count);
+    for (int index = 0; index < count; ++index) {
+        const quint32 bits = qFromLittleEndian<quint32>(bytes.data() + index * FloatBytes);
+        float number;
+        std::memcpy(&number, &bits, sizeof(number));
+        if (std::isfinite(number))
+            values.append({channelName(index), number});
     }
     return values;
 }
@@ -368,7 +456,7 @@ int binaryTypeSize(BinaryType type) { return binaryTypeBytes(type); }
 QStringList supportedProtocolKeys()
 {
     return {QStringLiteral("numbers"), QStringLiteral("delimited"), QStringLiteral("keyValue"), QStringLiteral("json"),
-            QStringLiteral("binary")};
+            QStringLiteral("binary"), QStringLiteral("fireWater"), QStringLiteral("justFloat")};
 }
 
 QString protocolKey(Protocol protocol)
@@ -382,6 +470,10 @@ QString protocolKey(Protocol protocol)
         return QStringLiteral("json");
     case Protocol::Binary:
         return QStringLiteral("binary");
+    case Protocol::FireWater:
+        return QStringLiteral("fireWater");
+    case Protocol::JustFloat:
+        return QStringLiteral("justFloat");
     case Protocol::Numbers:
     default:
         return QStringLiteral("numbers");
@@ -401,6 +493,10 @@ bool protocolFromKey(const QString &key, Protocol *protocol)
         *protocol = Protocol::Json;
     } else if (normalized == QStringLiteral("binary")) {
         *protocol = Protocol::Binary;
+    } else if (normalized == QStringLiteral("firewater")) {
+        *protocol = Protocol::FireWater;
+    } else if (normalized == QStringLiteral("justfloat")) {
+        *protocol = Protocol::JustFloat;
     } else {
         return false;
     }
@@ -598,9 +694,102 @@ QJsonObject parserConfigToJson(const ParserConfig &config)
     return object;
 }
 
+bool isTelemetryStream(Protocol protocol)
+{
+    return protocol == Protocol::FireWater || protocol == Protocol::JustFloat;
+}
+
+void TelemetryStream::reset()
+{
+    m_pending.clear();
+    m_scanOffset = 0;
+    m_imageRemaining = 0;
+    m_discarding = false;
+}
+
+QVector<PlotSample> TelemetryStream::append(const ParserConfig &config, const QByteArray &bytes,
+                                           const ImageHandler &onImage)
+{
+    const bool text = config.protocol == Protocol::FireWater;
+    const QByteArrayView tail = text ? QByteArrayView("\n", 1) : QByteArrayView("\x00\x00\x80\x7f", 4);
+    constexpr qsizetype MaximumFrameBytes = 64 * 1024;
+    constexpr qsizetype MaximumImageBytes = 16 * 1024 * 1024;
+    qsizetype scan = m_scanOffset;
+    m_pending.append(bytes);
+    const QByteArrayView input(m_pending);
+    const auto filters = normalizedFilters(config.fields);
+    QVector<PlotSample> samples;
+    qsizetype start = 0;
+    for (;;) {
+        if (m_imageRemaining > 0) {
+            const bool capture = onImage && m_imageRemaining == m_image.size && m_image.size <= MaximumImageBytes;
+            const qsizetype available = qMin(m_imageRemaining, input.size() - start);
+            if (capture && available < m_imageRemaining)
+                break;
+            if (capture)
+                onImage(m_image, input.sliced(start, available));
+            start += available;
+            m_imageRemaining -= available;
+            scan = start;
+            if (m_imageRemaining > 0)
+                break;
+        }
+
+        const qsizetype delimiter = input.indexOf(tail, scan);
+        if (delimiter < 0) {
+            // Retain a possible prefix of the terminator while discarding an oversized record.
+            scan = qMax(start, input.size() - tail.size() + 1);
+            if (m_discarding || input.size() - start > MaximumFrameBytes + tail.size() - 1) {
+                m_discarding = true;
+                start = scan;
+            }
+            break;
+        }
+
+        const qsizetype length = delimiter - start;
+        qsizetype next = delimiter + tail.size();
+        if (!m_discarding && length > 0 && length <= MaximumFrameBytes) {
+            const auto frame = input.sliced(start, length);
+            auto image = text ? fireWaterImageHeader(frame) : justFloatImageHeader(frame);
+            if (image && !text) {
+                const auto after = input.sliced(next, qMin(tail.size(), input.size() - next));
+                if (!tail.startsWith(after)) {
+                    image.reset();
+                } else if (after.size() < tail.size()) {
+                    // A five-value wave may also look like metadata. Wait for the second marker.
+                    scan = delimiter;
+                    break;
+                } else {
+                    next += tail.size();
+                }
+            }
+            if (image) {
+                m_image = *image;
+                m_imageRemaining = image->size;
+                start = scan = next;
+                continue;
+            }
+            auto values = text ? extractFireWaterFrame(frame) : extractJustFloatFrame(frame);
+            if (!filters.isEmpty())
+                values = applyFieldFilter(std::move(values), filters);
+            if (!values.isEmpty())
+                samples.append(std::move(values));
+        }
+        m_discarding = false;
+        start = scan = next;
+    }
+    m_pending.remove(0, start);
+    m_scanOffset = scan - start;
+    return samples;
+}
+
 QVector<PlotSample> extractSamples(const ParserConfig &config, const QString &text, const QByteArray &frame,
                                    const QByteArray &payload)
 {
+    if (isTelemetryStream(config.protocol)) {
+        TelemetryStream stream;
+        return stream.append(config, frame.isEmpty() && config.protocol == Protocol::FireWater ? text.toUtf8() : frame);
+    }
     const QStringList filters = normalizedFilters(config.fields);
     QVector<PlotSample> samples;
     if (config.protocol == Protocol::Binary) {

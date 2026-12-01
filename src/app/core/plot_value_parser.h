@@ -1,10 +1,12 @@
 #pragma once
 
 #include <QtCore/QByteArray>
+#include <QtCore/QByteArrayView>
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
+#include <functional>
 
 namespace AppPlot {
 
@@ -18,7 +20,9 @@ enum class Protocol
     Delimited,
     KeyValue,
     Json,
-    Binary
+    Binary,
+    FireWater,
+    JustFloat
 };
 
 enum class BinarySource
@@ -75,6 +79,35 @@ struct PlotValue
 };
 
 using PlotSample = QVector<PlotValue>;
+
+bool isTelemetryStream(Protocol protocol);
+
+struct VofaImageHeader
+{
+    qint32 id = 0;
+    qint32 size = 0;
+    qint32 width = 0;
+    qint32 height = 0;
+    qint32 format = 0;
+};
+
+// One instance per consumer of a received byte stream.
+class TelemetryStream
+{
+  public:
+    // Image bytes are valid only for the duration of the callback.
+    using ImageHandler = std::function<void(const VofaImageHeader &, QByteArrayView)>;
+    QVector<PlotSample> append(const ParserConfig &config, const QByteArray &bytes,
+                               const ImageHandler &onImage = {});
+    void reset();
+
+  private:
+    QByteArray m_pending;
+    qsizetype m_scanOffset = 0;
+    VofaImageHeader m_image;
+    qsizetype m_imageRemaining = 0;
+    bool m_discarding = false;
+};
 
 QStringList supportedProtocolKeys();
 QString protocolKey(Protocol protocol);

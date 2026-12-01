@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/serial/network_transport.h"
+
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtSerialPort/QSerialPort>
@@ -52,6 +54,7 @@ class SerialController : public QObject
     qint64 bytesToWrite() const;
     bool setRequestToSend(bool enabled);
     bool setDataTerminalReady(bool enabled);
+    NetworkTransport *networkTransport() { return &m_network; }
 
   signals:
     void opened(const QString &portName);
@@ -62,7 +65,9 @@ class SerialController : public QObject
 
   private:
     QSerialPort m_port;
+    NetworkTransport m_network;
     QString m_virtualPortName;
     QString m_virtualError;
     bool m_virtualOpen = false;
+    bool m_networkSelected = false;
 };

@@ -2,16 +2,21 @@
 
 #include "app/control/control_protocol.h"
 #include "app/control/session_control.h"
+#include "app/control/session_telemetry.h"
 #include "app/core/hex_utils.h"
 #include "app/core/protocol_template.h"
 #include "app/core/text_encoding.h"
 #include "app/serial/serial_controller.h"
 #include "app/view/workbench_sessions_page.h"
 
+#include <QtCore/QBuffer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonValue>
 #include <QtCore/QtGlobal>
 #include <QtSerialPort/QSerialPort>
+
+#include <cmath>
+#include <limits>
 
 namespace {
 
@@ -186,6 +191,16 @@ QJsonObject parseResultToJson(const AppProtocol::ParseResult &result)
     return object;
 }
 
+QJsonObject sampleToJson(const AppControl::TelemetrySample &sample)
+{
+    QJsonObject values;
+    for (const auto &value : sample.values)
+        values.insert(value.name, value.value);
+    return {{QStringLiteral("sequence"), sample.sequence},
+            {QStringLiteral("time"), sample.time.toString(Qt::ISODateWithMs)},
+            {QStringLiteral("values"), values}};
+}
+
 } // namespace
 
 namespace AppControl {
@@ -348,6 +363,7 @@ QJsonObject WorkbenchControlService::handleRequest(const QJsonObject &request)
             return errorResponse(id, QStringLiteral("INVALID_PAYLOAD"), QStringLiteral("Payload is empty"));
         }
 
+        const auto cursor = session->controlTelemetry().cursor();
         QString error;
         if (!session->controlSendBytes(payload, QStringLiteral("AI"), &error)) {
             return errorResponse(id, QStringLiteral("SERIAL_WRITE_FAILED"), error);
@@ -355,6 +371,7 @@ QJsonObject WorkbenchControlService::handleRequest(const QJsonObject &request)
         QJsonObject result;
         result.insert(QStringLiteral("session"), session->controlStatus().id);
         result.insert(QStringLiteral("bytesSent"), payload.size());
+        result.insert(QStringLiteral("telemetryCursor"), cursor);
         result.insert(QStringLiteral("hex"), bytesToHex(payload));
         return successResponse(id, result);
     }
@@ -414,6 +431,131 @@ QJsonObject WorkbenchControlService::handleRequest(const QJsonObject &request)
             return errorResponse(id, QStringLiteral("PROTOCOL_NOT_FOUND"), error);
         }
         return successResponse(id, statusToJson(session->controlStatus()));
+    }
+
+    if (action == QStringLiteral("seekfree.parameter.set")) {
+        const auto protocolKey = params.value(QStringLiteral("protocol")).toString();
+        const auto channel = params.value(QStringLiteral("channel")).toInt();
+        const auto value = params.value(QStringLiteral("value")).toDouble(std::numeric_limits<double>::quiet_NaN());
+        SeekFree::Protocol protocol;
+        if (!SessionTelemetry::seekFreeProtocol(protocolKey, &protocol))
+            return errorResponse(id, QStringLiteral("INVALID_PARAMS"),
+                                 QStringLiteral("Select seekFreeV1 or seekFreeV2"));
+        const auto command = SeekFree::parameterCommand(protocol, channel, value);
+        if (command.isEmpty())
+            return errorResponse(id, QStringLiteral("INVALID_PARAMS"),
+                                 QStringLiteral("Use a channel from 1 to 8 and a finite Float32 value"));
+        const auto cursor = session->controlTelemetry().cursor();
+        QString error;
+        if (!session->controlSendBytes(command, QStringLiteral("AI"), &error))
+            return errorResponse(id, QStringLiteral("SERIAL_WRITE_FAILED"), error);
+        return successResponse(id, {{QStringLiteral("sent"), true},
+                                    {QStringLiteral("protocol"), protocolKey},
+                                    {QStringLiteral("channel"), channel},
+                                    {QStringLiteral("encodedValue"), double(float(value))},
+                                    {QStringLiteral("telemetryCursor"), cursor}});
+    }
+
+    if (action == QStringLiteral("telemetry.configure")) {
+        const auto protocol = params.value(QStringLiteral("protocol")).toString();
+        const auto inputId = params.value(QStringLiteral("imageId"));
+        const auto imageId = inputId.isUndefined() ? 0 : inputId.toInt(-1);
+        if (!SessionTelemetry::protocols().contains(protocol) || imageId < 0)
+            return errorResponse(id, QStringLiteral("INVALID_PARAMS"), QStringLiteral("Invalid protocol or image ID"));
+        auto &telemetry = session->controlTelemetry();
+        telemetry.configure(protocol, imageId);
+        return successResponse(id, {{QStringLiteral("protocol"), protocol},
+                                    {QStringLiteral("imageId"), telemetry.imageId()},
+                                    {QStringLiteral("cursor"), telemetry.cursor()}});
+    }
+
+    if (action == QStringLiteral("telemetry.read") || action == QStringLiteral("telemetry.check") ||
+        action == QStringLiteral("telemetry.image")) {
+        const auto &telemetry = session->controlTelemetry();
+        if (telemetry.protocol().isEmpty())
+            return errorResponse(id, QStringLiteral("TELEMETRY_DISABLED"), QStringLiteral("Configure telemetry first"));
+        if (action == QStringLiteral("telemetry.image")) {
+            const QImage image = telemetry.latestImage();
+            if (image.isNull())
+                return successResponse(id, {{QStringLiteral("available"), false}});
+            // Bound PNG even when its contents are incompressible and base64-encoded.
+            constexpr int PreviewSize = 384;
+            const QImage preview =
+                (image.width() > PreviewSize || image.height() > PreviewSize)
+                    ? image.scaled(PreviewSize, PreviewSize, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                    : image;
+            QByteArray png;
+            QBuffer output(&png);
+            if (!output.open(QIODevice::WriteOnly) ||
+                !preview.convertToFormat(QImage::Format_RGBA8888).save(&output, "PNG"))
+                return errorResponse(id, QStringLiteral("IMAGE_ENCODE_FAILED"),
+                                     QStringLiteral("Could not encode image"));
+            return successResponse(id, {{QStringLiteral("available"), true},
+                                        {QStringLiteral("protocol"), telemetry.protocol()},
+                                        {QStringLiteral("imageId"), telemetry.imageId()},
+                                        {QStringLiteral("time"), telemetry.imageTime().toString(Qt::ISODateWithMs)},
+                                        {QStringLiteral("width"), image.width()},
+                                        {QStringLiteral("height"), image.height()},
+                                        {QStringLiteral("previewWidth"), preview.width()},
+                                        {QStringLiteral("previewHeight"), preview.height()},
+                                        {QStringLiteral("mimeType"), QStringLiteral("image/png")},
+                                        {QStringLiteral("imageBase64"), QString::fromLatin1(png.toBase64())}});
+        }
+
+        const auto inputCursor = params.value(QStringLiteral("after"));
+        const qint64 after = inputCursor.isUndefined() ? 0 : inputCursor.toInteger(-1);
+        if (after < 0 || after > telemetry.cursor())
+            return errorResponse(id, QStringLiteral("INVALID_PARAMS"), QStringLiteral("Invalid telemetry cursor"));
+        const bool historyLost = !inputCursor.isUndefined() && after < telemetry.discardedThrough();
+        const auto &samples = telemetry.samples();
+        if (action == QStringLiteral("telemetry.check")) {
+            const auto field = params.value(QStringLiteral("field")).toString().trimmed();
+            const auto value =
+                params.value(QStringLiteral("expected")).toDouble(std::numeric_limits<double>::quiet_NaN());
+            const auto tolerance = params.value(QStringLiteral("tolerance"));
+            const double allowed = tolerance.isUndefined() ? 0.0 : tolerance.toDouble(-1.0);
+            if (inputCursor.isUndefined() || field.isEmpty() || !std::isfinite(value) || !std::isfinite(allowed) ||
+                allowed < 0.0)
+                return errorResponse(
+                    id, QStringLiteral("INVALID_PARAMS"),
+                    QStringLiteral("Provide after, field, expected and an optional non-negative tolerance"));
+            QJsonObject result{
+                {QStringLiteral("status"), historyLost ? QStringLiteral("historyLost") : QStringLiteral("pending")},
+                {QStringLiteral("cursor"), telemetry.cursor()}};
+            for (auto sample = samples.crbegin(); sample != samples.crend() && sample->sequence > after; ++sample) {
+                for (auto point = sample->values.crbegin(); point != sample->values.crend(); ++point) {
+                    if (point->name.compare(field, Qt::CaseInsensitive) != 0)
+                        continue;
+                    const bool matches = std::abs(point->value - value) <= allowed;
+                    result.insert(QStringLiteral("status"),
+                                  matches ? QStringLiteral("matched") : QStringLiteral("different"));
+                    result.insert(QStringLiteral("observed"), point->value);
+                    result.insert(QStringLiteral("sample"), sampleToJson(*sample));
+                    return successResponse(id, result);
+                }
+            }
+            return successResponse(id, result);
+        }
+
+        const auto inputLimit = params.value(QStringLiteral("limit"));
+        const int limit = inputLimit.isUndefined() ? 32 : inputLimit.toInt(-1);
+        if (limit < 1 || limit > 64)
+            return errorResponse(id, QStringLiteral("INVALID_PARAMS"), QStringLiteral("Use a limit from 1 to 64"));
+        QJsonArray page;
+        qint64 next = qMax(after, telemetry.discardedThrough());
+        auto sample =
+            inputCursor.isUndefined() ? samples.cend() - qMin(qsizetype(limit), samples.size()) : samples.cbegin();
+        for (; sample != samples.cend() && page.size() < limit; ++sample) {
+            if (sample->sequence > after) {
+                page.append(sampleToJson(*sample));
+                next = sample->sequence;
+            }
+        }
+        return successResponse(id, {{QStringLiteral("protocol"), telemetry.protocol()},
+                                    {QStringLiteral("samples"), page},
+                                    {QStringLiteral("nextCursor"), next},
+                                    {QStringLiteral("hasMore"), next < telemetry.cursor()},
+                                    {QStringLiteral("historyLost"), historyLost}});
     }
 
     if (action == QStringLiteral("plot.open")) {

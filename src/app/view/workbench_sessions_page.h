@@ -22,6 +22,7 @@ class WorkbenchSessionsPage : public QWidget
     explicit WorkbenchSessionsPage(QWidget *parent = nullptr);
 
     void saveSettings() const;
+    void dockFloatingSessions();
     void installTitleBarTabs(FluentQt::FluentTitleBar *titleBar);
     void setTitleBarTabsVisible(bool visible);
     QList<ControlSessionEntry> controlSessions() const;
@@ -37,10 +38,15 @@ class WorkbenchSessionsPage : public QWidget
     void settingsRequested();
 
   private:
+    class SessionTab;
     WorkbenchPage *addSession(WorkbenchPage *source = nullptr, bool restoreSavedSession = false);
     WorkbenchPage *currentSession() const;
+    SessionTab *tabAt(int index) const;
+    void showSessionMenu(SessionTab *tab, const QPoint &position);
+    void popOutSession(SessionTab *tab);
     void closeSession(int index);
     void updateTitleBarTabMetrics();
+    void updateCanvasSources();
     QString nextRouteKey() const;
     QString nextTitle() const;
 

@@ -70,18 +70,15 @@ QString csvEscape(const QString &value)
 
 } // namespace
 
-QuickPlotWindow::QuickPlotWindow(QWidget *parent) : QWidget(parent, Qt::Window)
+QuickPlotWindow::QuickPlotWindow(QWidget *parent) : QWidget(parent)
 {
     using namespace FluentQt;
 
     setWindowTitle(AppI18n::text("快速绘图"));
     setObjectName(QStringLiteral("quickPlotWindow"));
-    setMinimumSize(760, 460);
-    resize(1120, 620);
-
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(12, 12, 12, 12);
-    root->setSpacing(10);
+    root->setContentsMargins(0, 6, 0, 0);
+    root->setSpacing(6);
 
     auto *toolbar = new QHBoxLayout;
     toolbar->setSpacing(4);
@@ -131,7 +128,7 @@ QuickPlotWindow::QuickPlotWindow(QWidget *parent) : QWidget(parent, Qt::Window)
 
     m_plot = new RealtimePlotWidget(this);
     m_plot->setObjectName(QStringLiteral("quickPlotChart"));
-    m_plot->setMinimumHeight(360);
+    m_plot->setMinimumHeight(180);
     m_plot->setCapacity(120000);
     m_plot->setVisibleSpan(600);
     m_plot->setMaximumVisiblePoints(2000);
@@ -181,7 +178,7 @@ QWidget *QuickPlotWindow::createChannelPanel()
     using namespace FluentQt;
 
     auto *panel = new QWidget(this);
-    panel->setMinimumWidth(280);
+    panel->setMinimumWidth(200);
     auto *layout = new QVBoxLayout(panel);
     layout->setContentsMargins(8, 0, 0, 0);
     layout->setSpacing(8);
@@ -396,11 +393,17 @@ void QuickPlotWindow::rebuildPlot(int channel)
 void QuickPlotWindow::appendRecord(const QDateTime &timestamp, const QString &text, const QByteArray &frame,
                                    bool stream)
 {
-    if (!isPlottingActive() || m_paused) {
+    if (m_paused) {
         return;
     }
 
-    if (requiresProtocolPayload()) {
+    if (usesTelemetryStream()) {
+        const auto samples = m_telemetryStream.append(m_parserConfig, frame);
+        for (const auto &sample : samples)
+            appendValues(timestamp, sample);
+        if (m_plotVisible && !samples.isEmpty())
+            updateStatus();
+    } else if (requiresProtocolPayload()) {
         if (!m_hasProtocolTemplate) {
             return;
         }
@@ -436,19 +439,15 @@ void QuickPlotWindow::appendParsedValues(const QDateTime &timestamp, const QStri
     }
 }
 
-bool QuickPlotWindow::isPlottingActive() const { return m_plottingActive; }
-
-bool QuickPlotWindow::isPaused() const { return m_paused; }
-
 void QuickPlotWindow::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
-    setPlottingActive(isVisible() && !isMinimized());
+    setPlotVisible(isVisible() && !window()->isMinimized());
 }
 
 void QuickPlotWindow::hideEvent(QHideEvent *event)
 {
-    setPlottingActive(false);
+    setPlotVisible(false);
     QWidget::hideEvent(event);
 }
 
@@ -456,20 +455,18 @@ void QuickPlotWindow::changeEvent(QEvent *event)
 {
     QWidget::changeEvent(event);
     if (event->type() == QEvent::WindowStateChange) {
-        setPlottingActive(isVisible() && !isMinimized());
+        setPlotVisible(isVisible() && !window()->isMinimized());
     }
 }
 
-void QuickPlotWindow::setPlottingActive(bool active)
+void QuickPlotWindow::setPlotVisible(bool visible)
 {
-    if (m_plottingActive == active) {
+    if (m_plotVisible == visible) {
         return;
     }
-    m_plottingActive = active;
-    if (!active) {
-        m_frameBuffer.clear();
+    m_plotVisible = visible;
+    if (!visible) {
         m_channelValueTimer->stop();
-        updateChannelValues();
         m_plot->setUpdatesEnabled(false);
         m_plotRefreshRate = m_plot->refreshRate();
         // Setting a zero refresh rate cancels the widget's pending single-shot refresh.
@@ -479,6 +476,8 @@ void QuickPlotWindow::setPlottingActive(bool active)
 
     m_plot->setRefreshRate(m_plotRefreshRate);
     m_plot->setUpdatesEnabled(true);
+    updateChannelValues();
+    updateStatus();
 }
 
 void QuickPlotWindow::appendValues(const QDateTime &timestamp, const AppPlot::PlotSample &values)
@@ -520,15 +519,16 @@ void QuickPlotWindow::appendValues(const QDateTime &timestamp, const AppPlot::Pl
     while (capacity > 0 && m_rows.size() > capacity) {
         m_rows.removeFirst();
     }
-    if (m_channelToggleButton->isChecked() && !m_channelValueTimer->isActive()) {
+    if (m_plotVisible && m_channelToggleButton->isChecked() && !m_channelValueTimer->isActive()) {
         m_channelValueTimer->start();
     }
-    updateStatus();
+    if (!usesTelemetryStream())
+        updateStatus();
 }
 
 void QuickPlotWindow::clearData()
 {
-    m_frameBuffer.clear();
+    resetStream();
     m_channelValueTimer->stop();
     m_channelTable->setRowCount(0);
     m_rows.clear();
@@ -549,7 +549,13 @@ void QuickPlotWindow::clearData()
     updateStatus();
 }
 
-void QuickPlotWindow::resetStream() { m_frameBuffer.clear(); }
+void QuickPlotWindow::resetStream()
+{
+    m_frameBuffer.clear();
+    m_telemetryStream.reset();
+}
+
+bool QuickPlotWindow::usesTelemetryStream() const { return AppPlot::isTelemetryStream(m_parserConfig.protocol); }
 
 AppPlot::ParserConfig QuickPlotWindow::savedParserConfig()
 {
@@ -737,7 +743,7 @@ void QuickPlotWindow::updateStatus()
 void QuickPlotWindow::setPaused(bool paused)
 {
     m_paused = paused;
-    m_frameBuffer.clear();
+    resetStream();
     m_channelValueTimer->stop();
     updateChannelValues();
     if (m_pauseButton) {

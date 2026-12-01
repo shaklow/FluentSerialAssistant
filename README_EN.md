@@ -53,9 +53,36 @@ Download the package for your platform from [Releases](https://github.com/txp666
 
 The macOS build is not notarized by Apple. If macOS blocks it on first launch, click **Open Anyway** in **System Settings → Privacy & Security**. Later updates install from inside the app; see [In-app updates](#in-app-updates).
 
+### Arch Linux
+
+Every push, pull request, or manual run of **Arch Linux package** builds an x86_64 `.pkg.tar.zst` in the official Arch container, runs the tests, and checks the installed GUI, CLI, and MCP server. Download `fluent-serial-assistant-archlinux-x86_64-<commit>` from the successful GitHub Actions run's **Artifacts**, extract it, and install:
+
+```bash
+sha256sum -c SHA256SUMS
+sudo pacman -U ./fluent-serial-assistant-*.pkg.tar.zst
+fluent-serial-assistant
+```
+
+The package version includes the source version, commit count, and short hash. Artifacts are retained for 14 days. The package uses system Qt 6.12 or later and includes `FluentSerialAssistant`, `fluentserial-cli`, `fluentserial-mcp`, and a desktop launcher. Documentation is under `/usr/share/doc/fluent-serial-assistant`. Update Arch before installation and install a newer Arch package to update the app; the in-app DEB installer does not apply to this package.
+
+Successful `main` builds in `shaklow/FluentSerialAssistant` also publish an x86_64 input for [myarchrepo](https://github.com/shaklow/my-arch-repo). The repository checks and signs new packages every half hour. With the repository configured, run `sudo pacman -Syu myarchrepo/fluent-serial-assistant` to install or update.
+
+To build locally, initialize the submodule at the repository root, then run as a regular user:
+
+```bash
+git submodule update --init --recursive
+cd packaging/arch
+makepkg -s --check
+```
+
+The launcher defaults to X11 in a desktop session, requiring XWayland on Wayland desktops. Set `QT_QPA_PLATFORM` to select another platform. Serial devices commonly belong to `uucp`; check the device's permissions, add your user to the appropriate group, then log out and back in.
+
 ## Features
 
 ### Connecting and sending
+
+- Select the port and baud rate and connect from the top bar. Open and resize the debug sidebar for advanced connection, protocol, and automation settings.
+- Switch between text and HEX and pick a line ending in the compact send area. Quick send lists enabled saved packets and sends them with their stored format while keeping your draft.
 
 - Serial-port discovery with port name, description, vendor, VID/PID, and serial number; common and extended baud rates, data bits, parity, stop bits, flow control, RTS, and DTR.
 - Text or HEX sending with None, CR, LF, or CRLF line endings; separate UTF-8, GBK, ASCII, and Latin-1 encodings for receiving and sending.
@@ -65,11 +92,14 @@ The macOS build is not notarized by Apple. If macOS blocks it on first launch, c
 
 ### Viewing and analysis
 
+- Open Raw bytes from the terminal toolbar to inspect byte offsets, HEX, and ASCII in 16-byte rows. RX and TX retain the latest 64 KiB separately. Copy selected rows or clear the terminal to reset the offsets.
+
 - Text, HEX, and mixed terminal display with timestamps, automatic scrolling, pausing, a custom color for sent records, and live totals, rates, and connection time.
 - Frame splitting by receive interval, header, trailer, or fixed length.
 - Terminal search by keyword or regular expression, with case sensitivity, highlighted matches, and RX/TX filtering.
 - Content coloring with ESP-IDF, log level, success/failure, and AT response presets, plus your own keyword or regex rules.
-- Plot windows: open several independent windows for numbers, delimited values, key-value pairs, JSON, or binary fields; preview samples, filter fields, and pause, clear, or export CSV. A channel list shows the latest values with independent scale, offset, and visibility controls.
+- Switch the central terminal area to independently configured waveform tabs for FireWater, JustFloat, text values, JSON, or binary fields. Preview samples, filter fields, set each channel's scale and offset, or export CSV.
+- Arrange waveform, image, numeric value, level bar, raw data, send button, parameter control, and switch widgets in the central canvas. Switch between SeekFree V1/V2, FireWater, JustFloat, and RawData.
 - A frame table showing time, direction, source, length, HEX, text, and checksum, with sorting, filtering, copying, and navigation back to the terminal.
 
 ### Protocols and tools
@@ -101,12 +131,38 @@ The macOS build is not notarized by Apple. If macOS blocks it on first launch, c
 - Restores the last serial settings, send text, packets, macros, auto-reply rules, and file-send settings, with optional connection at startup; side cards remember whether they are collapsed.
 - Settings are stored in the standard per-user configuration directory and never in the Windows registry; settings from older installations are migrated automatically.
 
+## SeekFree assistant compatibility
+
+Use **Terminal / SeekFree tools** at the top of the workbench and **Network** in the terminal's connection bar. Connect a device, then select the tools. They appear inside the main window by default and continue receiving and decoding data when you return to the terminal. Each session has its own tool state. **Pop out window** opens all tools in a separate window; close it or choose **Return to main window** to dock them again. **Pop out panel** opens individual panels for simultaneous viewing.
+
+The tool window and network dialog use the project's existing FluentQtWidgets controls and follow the application's light/dark theme. Click a gamepad shortcut field and press a key combination to bind it; Backspace/Delete clears the binding. Editing bindings or payloads does not send gamepad commands.
+
+TCP Client requires the peer TCP server's IP address and listening port; `127.0.0.1` refers to this computer. If the connection is refused, check the address, port, and peer service. Initial connection failures do not retry automatically. After an established connection drops, the Reconnect option controls retries; click Cancel connection or disable Reconnect to stop them.
+
+| Feature | Support |
+| --- | --- |
+| Wire protocols | SeekFree V1, V2, and newline-delimited Printf; fragmented/coalesced reads and protocol checksums |
+| Oscilloscope | 8 V1 / 16 V2 channels; names, visibility, latest values, pause, fit/follow, axis locks, pan/zoom |
+| Waveform files | JSON save/load, CSV export, chart PNG export |
+| Camera | Packed binary, grayscale, RGB565; V1 X/Y/XY edges and V2 edges/rectangles; pixel inspection, zoom, rotation, thresholding, PNG/BMP/JPEG viewing and saving |
+| Recording | Timestamped lossless PNG frames, frame stepping, timeline seeking, and 0.1×–2× playback |
+| CCD | V2 8/16-bit CCD samples and channel colors |
+| Parameters | 8 float32 channels with editable names, ranges, and steps; explicit sends or opt-in send-on-change |
+| Controller | W/A/S/D, arrow keys, custom shortcuts/payloads, and CRLF; shortcuts are disabled while editing input fields |
+| Network | TCP client, TCP server with up to 16 selectable clients, and UDP; reuse workbench logging, macros, and tools |
+
+The `seekfree_assistant.*` in this RT1064 library uses **V1**: select `SeekFree V1 / RT1064`. Select `SeekFree V2` for the newer official V2 examples. The frame formats differ. Printf accepts `speed:1,2,3\n` or `1,2,3\n`. Parameter commands target firmware channels 1–8 and use the appropriate V1/V2 checksum position.
+
+Images are limited to 4096 pixels per dimension and 4 million pixels total. Waveforms retain the latest 120,000 points per channel. Use **Reset stream** to resynchronize after changing a network/wireless stream. UDP local port 0 selects an ephemeral port. Bind addresses determine the interface used for TCP listeners and UDP. Select an individual TCP client before decoding multiple devices' image/waveform streams.
+
+Recordings use this project's `.fsavideo` format; waveform JSON is tagged `FSA.SeekFreeWave/1`. Compatibility with proprietary files exported by the original assistant has not been verified. This is an independent implementation based on the [official SeekFree assistant repository](https://gitee.com/seekfree/seekfree_assistant) and RT1064 firmware protocols. Tests use frames emitted by the actual MCU transmit functions, virtual serial parameter round trips, and TCP/UDP loopbacks. Physical RT1064 boards and wireless modules still require integration testing.
+
 ## Getting started
 
 1. Choose a port, set the baud rate, data bits, parity, stop bits, and flow control, and click **Connect**.
 2. Watch traffic in the terminal; turn on timestamps, frame splitting, or HEX display as needed.
 3. Type text or HEX in the send area, pick a line ending and encoding, and send; checksums and loop sending are optional.
-4. Click the plot icon in the terminal toolbar and confirm the parser settings to open a plot window. If the current protocol template defines data fields, its template and fields are filled in automatically.
+4. Click the waveform button and confirm the parser settings to show the plot in the center area. Click it again to return to the serial log. If the current protocol template defines data fields, its template and fields are filled in automatically.
 5. Under **Protocol Template** on the left, click **Edit protocol** to define the frame format and payload fields, save, then check **Enable** to open the data and plot analysis window.
 6. Automate repeated steps with packets, macros, auto-replies, or scripts.
 7. The broom button at the left of the terminal toolbar clears the terminal and the traffic counters; export records as TXT, CSV, or BIN.
@@ -120,15 +176,39 @@ The macOS build is not notarized by Apple. If macOS blocks it on first launch, c
 4. The list shows device addresses, fields, and current values. When multiple templates are checked, it also shows each template name. Hover over a value to see when it was updated, or widen the panel to show the time column. Check **Plot** to draw fields on a shared time axis in seconds. Use **Data panel** to hide or show the left panel. Capture continues and the chart shows a legend when the panel is hidden. The window displays up to 256 fields and 32 curves at a time, retaining the latest 12,000 points per curve. Curve choices survive closing the window and restarting the app.
 5. Pausing, hiding, minimizing, or closing the window stops capture. Clearing keeps fields and curve choices; changing enabled templates or saving template changes clears history. Frames with invalid checksums do not update values; missing fields show “—”. Length fields or a fixed payload length let analysis reassemble raw serial reads; configure receive framing first for templates without length information. Within a completed receive block, incomplete length candidates are skipped so later frames can be decoded. Raw streams continue waiting for the declared length, preserving headers that occur inside payloads.
 
-### Plot windows
+### Waveform view
 
-- Every confirmation opens a new window, so several fields can be plotted side by side. The button at the top left shows the current protocol and opens the parser settings.
+- Switch between the serial log, raw bytes, and waveform in the center area. Use **+** to create another plot tab with its own parser. The button at the top left opens the current tab’s parser settings.
+- FireWater accepts comma-separated numbers ending in LF, such as `imu:1.5,-2,0.25\n`. The `imu:` prefix is optional. JustFloat reads little-endian Float32 values terminated by `00 00 80 7F`. Both formats assign channels in order (CH1, CH2, and so on) and assemble frames across multiple reads.
 - Preview a text or HEX sample before plotting. Binary fields take a type, byte offset, byte order, scale, and offset, read from the whole frame or from the payload of a protocol template.
 - **Create plot** in the protocol editor carries over its current template, fields, and sample. The terminal toolbar also uses the current template when it has data fields. Template plots share field definitions, frame assembly, and checksum validation, with separate curves for each device address. **Edit protocol** returns to the same editor. Saving the same named template updates linked plots and clears their old data before sampling resumes.
 - Click **Channel data** in the toolbar to show or hide the right panel. Hiding it gives the chart the full width while data and channel settings are retained. The list shows each channel's color and latest value; use the checkboxes to show or hide curves, and drag the divider to resize the list.
 - **Channel settings** is collapsed by default; click it to expand or hide it independently. Select a channel to adjust its scale and offset using `displayed = parsed × scale + offset`. Changes apply to retained curves, incoming data, and CSV exports. Parsed values are kept, so **Reset selected channel** restores them. Binary fields apply their parser scale and add value before these channel adjustments.
-- Channel settings belong to each window and are kept by channel name when data is cleared. Changing the parser configuration or payload template resets them; closing the window discards them.
-- A window plots only data received while it is open; nothing is backfilled after it was hidden, minimized, or closed. A plot shows up to 32 channels.
+- Channel settings belong to each tab and are kept by channel name when data is cleared. Changing the parser configuration or payload template resets them. Closing the tab discards them.
+- A plot collects data from the moment it is created, including while another view or tab is selected. Pause or close a tab to stop collection. A plot shows up to 32 channels.
+
+### Canvas mode
+
+See the [device-side C99 examples](examples/device-protocols/README.md) for FireWater, JustFloat, images, and parameter commands.
+
+1. Select **Canvas** in the terminal toolbar, choose a protocol, and click **+** to add widgets. Select `SeekFree V1 / RT1064` for the RT1064 library or `SeekFree V2` for firmware using V2.
+2. In **Edit layout**, drag a widget's title to move it or drag the lower-right corner to resize it. Open the waveform widget's settings and check the CH channels to plot. Numeric displays and level bars each use one channel. Raw data widgets display received bytes in UTF-8 or HEX.
+3. Use the parameter widget's gear button to set the output format, minimum, maximum, and step. Connect the device and finish editing to use **Send** or enable **Auto send** on the widget to send each committed value change. Auto send starts off and turns off on disconnect.
+4. Use the switch widget's gear button to set the output format and both values. The defaults are 1 for On and 0 for Off. Flipping the switch sends the corresponding value immediately. Use a separate numeric display to watch a value reported by the device.
+5. The parameter and switch widgets have a gear button available during use. New widgets default to SeekFree parameters on a SeekFree canvas and text templates on other canvases. SeekFree parameter channels are numbered 1–8. Existing widgets use their saved send format. Set the template to the command your firmware accepts.
+   - **Text template.** Use `kp:%.2f` with an `LF` line ending. The value 1.25 sends `kp:1.25` and a newline. `%f` uses six decimal places, `%d` truncates the fractional part, and `%%` produces a literal percent sign. Templates also accept `\n`, `\r`, `\t`, and `\\` escapes.
+   - **HEX template.** `AA 01 %% 55` with the value 1.25 sends `AA 01 00 00 A0 3F 55`. The placeholder represents a little-endian Float32.
+6. Send buttons can send fixed text, HEX, or SeekFree parameters. The app saves the protocol, widget settings, and layout automatically.
+7. Add an **Image** widget and choose the device's protocol from SeekFree V1/V2, FireWater, or JustFloat. SeekFree images can include edge and rectangle overlays. For VOFA+, set the image ID in the widget settings. It defaults to 0. Images and waveforms can share one connection, and images keep their aspect ratio when resized.
+   - **FireWater** sends `image:ID,bytes,width,height,format\n` followed by the declared number of image bytes.
+   - **JustFloat** sends the same five fields as little-endian Int32 values, followed by two `00 00 80 7F` markers and the image bytes.
+   - Supported VOFA+ formats include Gray8 (24), RGB565 (7), RGB888 (13), JPEG (27), PNG (28), and SVG (34). Set the dimensions of image files such as JPEG, PNG, and SVG to `-1` to use the embedded dimensions. Image payloads are limited to 16 MiB, with decoding limited to 4096 pixels per side and 4 Mi pixels total.
+8. To debug multiple devices, connect each device in its own session. In a display widget's settings, choose its data source and input protocol. The canvas toolbar supplies the default protocol. Open **Data flows** to see the session, protocol, and widget hierarchy. Double-click a widget to edit its binding. After restarting the app, recreate the relevant session numbers or reselect sources.
+9. Add a **3D attitude** widget and bind axes from the same sample. Euler mode accepts degrees or radians, maps X/Y/Z to roll/pitch/yaw, and uses a Z-Y-X rotation order. Quaternion mode binds X, Y, Z, and scalar W. Try `imu:10,-5,30\n` over FireWater. Each waveform can apply its own 1–128 sample moving average. A window of 1 displays the original samples. Send and parameter widgets use the session containing the canvas.
+
+### Pop out a session
+
+Right-click a session tab and select **Pop out session** to move it into a separate window. Click the original tab to bring that window forward. Close the window or click **Return to main window** to move the session back to its original tab. Connections, canvas bindings, and MCP session IDs are preserved. Use the tab's close button to end the session.
 
 ### Built-in virtual serial pair
 
@@ -147,7 +227,7 @@ The pair exists only inside one running app and does not affect physical ports. 
 
 ## AI, CLI, and MCP control
 
-While the app runs, `fluentserial-cli` and `fluentserial-mcp` control the active GUI session. The GUI stays the only user of the serial port; the CLI and MCP server reach it through user-private local IPC and reuse its connection, protocol parsing, records, and plot windows.
+While the app runs, `fluentserial-cli` and `fluentserial-mcp` control the active GUI session. The GUI stays the only user of the serial port; the CLI and MCP server reach it through user-private local IPC and reuse its connection, protocol parsing, records, and the waveform view.
 
 ```bash
 fluentserial-cli ports
@@ -219,7 +299,7 @@ The repository includes `.vscode/tasks.json`: `Ctrl+Shift+B` / `Cmd+Shift+B` run
 
 ## Releasing
 
-GitHub Actions runs only when a GitHub Release is published.
+The Release workflow runs when a GitHub Release is published; the Arch package workflow runs on every push, pull request, or manual invocation.
 
 1. Update the version in `CMakeLists.txt`, `CHANGELOG.md`, and `docs/release-notes/vX.Y.Z.md`, and push them to main.
    The release notes start with their text, without a level-1 heading (the release page and the in-app update dialog already show the version). Chinese comes first and English follows a `## English` line; the app shows only the part in the interface language.

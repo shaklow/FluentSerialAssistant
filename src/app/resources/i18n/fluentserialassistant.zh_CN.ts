@@ -4,6 +4,362 @@
 <context>
     <name>AppText</name>
     <message>
+        <source>显示会话窗口</source>
+        <translation>显示会话窗口</translation>
+    </message>
+    <message>
+        <source>移回主窗口</source>
+        <translation>移回主窗口</translation>
+    </message>
+    <message>
+        <source>弹出会话</source>
+        <translation>弹出会话</translation>
+    </message>
+    <message>
+        <source>此会话正在独立窗口运行。</source>
+        <translation>此会话正在独立窗口运行。</translation>
+    </message>
+    <message>
+        <source>当前会话</source>
+        <translation>当前会话</translation>
+    </message>
+    <message>
+        <source>3D 姿态</source>
+        <translation>3D 姿态</translation>
+    </message>
+    <message>
+        <source>等待姿态通道数据</source>
+        <translation>等待姿态通道数据</translation>
+    </message>
+    <message>
+        <source>数据流</source>
+        <translation>数据流</translation>
+    </message>
+    <message>
+        <source>会话 → 协议 → 控件</source>
+        <translation>会话 → 协议 → 控件</translation>
+    </message>
+    <message>
+        <source>处理</source>
+        <translation>处理</translation>
+    </message>
+    <message>
+        <source>会话不可用（%1）</source>
+        <translation>会话不可用（%1）</translation>
+    </message>
+    <message>
+        <source>数据来源</source>
+        <translation>数据来源</translation>
+    </message>
+    <message>
+        <source>跟随画布协议</source>
+        <translation>跟随画布协议</translation>
+    </message>
+    <message>
+        <source>输入协议</source>
+        <translation>输入协议</translation>
+    </message>
+    <message>
+        <source>移动平均点数</source>
+        <translation>移动平均点数</translation>
+    </message>
+    <message>
+        <source>%1 点移动平均</source>
+        <translation>%1 点移动平均</translation>
+    </message>
+    <message>
+        <source>%1 路数据流</source>
+        <translation>%1 路数据流</translation>
+    </message>
+    <message>
+        <source>姿态输入</source>
+        <translation>姿态输入</translation>
+    </message>
+    <message>
+        <source>欧拉角（度）</source>
+        <translation>欧拉角（度）</translation>
+    </message>
+    <message>
+        <source>欧拉角（弧度）</source>
+        <translation>欧拉角（弧度）</translation>
+    </message>
+    <message>
+        <source>四元数（X、Y、Z、W）</source>
+        <translation>四元数（X、Y、Z、W）</translation>
+    </message>
+    <message>
+        <source>请选择 FireWater、JustFloat 或逐飞协议查看图像</source>
+        <translation>请选择 FireWater、JustFloat 或逐飞协议查看图像</translation>
+    </message>
+    <message>
+        <source>等待图像 ID %1</source>
+        <translation>等待图像 ID %1</translation>
+    </message>
+    <message>
+        <source>VOFA+ 图像 ID</source>
+        <translation>VOFA+ 图像 ID</translation>
+    </message>
+    <message>
+        <source>图像</source>
+        <translation>图像</translation>
+    </message>
+    <message>
+        <source>当前使用逐飞参数。点齿轮可切换发送格式。</source>
+        <translation>当前使用逐飞参数。点齿轮可切换发送格式。</translation>
+    </message>
+    <message>
+        <source>点齿轮填写调参模板</source>
+        <translation>点齿轮填写调参模板</translation>
+    </message>
+    <message>
+        <source>文本模板</source>
+        <translation>文本模板</translation>
+    </message>
+    <message>
+        <source>HEX 模板</source>
+        <translation>HEX 模板</translation>
+    </message>
+    <message>
+        <source>命令模板</source>
+        <translation>命令模板</translation>
+    </message>
+    <message>
+        <source>发送格式</source>
+        <translation>发送格式</translation>
+    </message>
+    <message>
+        <source>画布调参</source>
+        <translation>画布调参</translation>
+    </message>
+    <message>
+        <source>文本模板需包含有效的数值占位符，例如 %f、%.2f 或 %d。</source>
+        <translation>文本模板需包含有效的数值占位符，例如 %f、%.2f 或 %d。</translation>
+    </message>
+    <message>
+        <source>HEX 模板需包含 %% 数值占位符。</source>
+        <translation>HEX 模板需包含 %% 数值占位符。</translation>
+    </message>
+    <message>
+        <source>用 %f、%.2f 或 %d 填入数值，行尾可选 LF 或 CRLF。</source>
+        <translation>用 %f、%.2f 或 %d 填入数值，行尾可选 LF 或 CRLF。</translation>
+    </message>
+    <message>
+        <source>%% 会替换成 4 字节的小端 Float32 数值。</source>
+        <translation>%% 会替换成 4 字节的小端 Float32 数值。</translation>
+    </message>
+    <message>
+        <source>开关</source>
+        <translation>开关</translation>
+    </message>
+    <message>
+        <source>开</source>
+        <translation>开</translation>
+    </message>
+    <message>
+        <source>关</source>
+        <translation>关</translation>
+    </message>
+    <message>
+        <source>开启值</source>
+        <translation>开启值</translation>
+    </message>
+    <message>
+        <source>关闭值</source>
+        <translation>关闭值</translation>
+    </message>
+    <message>
+        <source>自动发送</source>
+        <translation>自动发送</translation>
+    </message>
+    <message>
+        <source>数值调节</source>
+        <translation>数值调节</translation>
+    </message>
+    <message>
+        <source>待发送值</source>
+        <translation>待发送值</translation>
+    </message>
+    <message>
+        <source>参数 %1</source>
+        <translation>参数 %1</translation>
+    </message>
+    <message>
+        <source>逐飞参数</source>
+        <translation>逐飞参数</translation>
+    </message>
+    <message>
+        <source>参数通道</source>
+        <translation>参数通道</translation>
+    </message>
+    <message>
+        <source>发送数值</source>
+        <translation>发送数值</translation>
+    </message>
+    <message>
+        <source>画布</source>
+        <translation>画布</translation>
+    </message>
+    <message>
+        <source>切换画布与串口数据</source>
+        <translation>切换画布与串口数据</translation>
+    </message>
+    <message>
+        <source>画布数据协议</source>
+        <translation>画布数据协议</translation>
+    </message>
+    <message>
+        <source>编辑布局</source>
+        <translation>编辑布局</translation>
+    </message>
+    <message>
+        <source>完成布局</source>
+        <translation>完成布局</translation>
+    </message>
+    <message>
+        <source>添加控件</source>
+        <translation>添加控件</translation>
+    </message>
+    <message>
+        <source>配置控件</source>
+        <translation>配置控件</translation>
+    </message>
+    <message>
+        <source>移除控件</source>
+        <translation>移除控件</translation>
+    </message>
+    <message>
+        <source>点击 + 添加控件。编辑布局时可拖动标题和右下角。</source>
+        <translation>点击 + 添加控件。编辑布局时可拖动标题和右下角。</translation>
+    </message>
+    <message>
+        <source>接收原始字节</source>
+        <translation>接收原始字节</translation>
+    </message>
+    <message>
+        <source>等待通道数据</source>
+        <translation>等待通道数据</translation>
+    </message>
+    <message>
+        <source>%1 个通道</source>
+        <translation>%1 个通道</translation>
+    </message>
+    <message>
+        <source>数值</source>
+        <translation>数值</translation>
+    </message>
+    <message>
+        <source>量程条</source>
+        <translation>量程条</translation>
+    </message>
+    <message>
+        <source>原始数据</source>
+        <translation>原始数据</translation>
+    </message>
+    <message>
+        <source>发送按钮</source>
+        <translation>发送按钮</translation>
+    </message>
+    <message>
+        <source>在控件设置中填写发送内容</source>
+        <translation>在控件设置中填写发送内容</translation>
+    </message>
+    <message>
+        <source>标题</source>
+        <translation>标题</translation>
+    </message>
+    <message>
+        <source>多个通道用逗号分隔</source>
+        <translation>多个通道用逗号分隔</translation>
+    </message>
+    <message>
+        <source>已收到的通道</source>
+        <translation>已收到的通道</translation>
+    </message>
+    <message>
+        <source>格式</source>
+        <translation>格式</translation>
+    </message>
+    <message>
+        <source>行尾</source>
+        <translation>行尾</translation>
+    </message>
+    <message>
+        <source>最大值必须大于最小值。</source>
+        <translation>最大值必须大于最小值。</translation>
+    </message>
+    <message>
+        <source>逗号分隔的数值，每行以换行结束，可在数字前加上名称和冒号。</source>
+        <translation>逗号分隔的数值，每行以换行结束，可在数字前加上名称和冒号。</translation>
+    </message>
+    <message>
+        <source>小端 32 位浮点数组，以 00 00 80 7F 作为帧尾。</source>
+        <translation>小端 32 位浮点数组，以 00 00 80 7F 作为帧尾。</translation>
+    </message>
+    <message>
+        <source>波形</source>
+        <translation>波形</translation>
+    </message>
+    <message>
+        <source>切换波形与串口数据</source>
+        <translation>切换波形与串口数据</translation>
+    </message>
+    <message>
+        <source>调试侧栏</source>
+        <translation>调试侧栏</translation>
+    </message>
+    <message>
+        <source>展开或收起调试侧栏</source>
+        <translation>展开或收起调试侧栏</translation>
+    </message>
+    <message>
+        <source>原始字节</source>
+        <translation>原始字节</translation>
+    </message>
+    <message>
+        <source>原始字节（HEX / ASCII）</source>
+        <translation>原始字节（HEX / ASCII）</translation>
+    </message>
+    <message>
+        <source>各方向最近 64 KiB</source>
+        <translation>各方向最近 64 KiB</translation>
+    </message>
+    <message>
+        <source>复制 ASCII</source>
+        <translation>复制 ASCII</translation>
+    </message>
+    <message>
+        <source>快捷发送</source>
+        <translation>快捷发送</translation>
+    </message>
+    <message>
+        <source>管理常用包</source>
+        <translation>管理常用包</translation>
+    </message>
+    <message>
+        <source>弹出窗口</source>
+        <translation>弹出窗口</translation>
+    </message>
+    <message>
+        <source>返回主界面</source>
+        <translation>返回主界面</translation>
+    </message>
+    <message>
+        <source>逐飞工具已弹出，关闭独立窗口可回到主界面。</source>
+        <translation>逐飞工具已弹出，关闭独立窗口可回到主界面。</translation>
+    </message>
+    <message>
+        <source>网络错误</source>
+        <translation>网络错误</translation>
+    </message>
+    <message>
+        <source>网络连接已断开</source>
+        <translation>网络连接已断开</translation>
+    </message>
+    <message>
+        <source>连接被拒绝：%1。请检查 IP、端口，并确认对端已启动 TCP Server。</source>
+        <translation>连接被拒绝：%1。请检查 IP、端口，并确认对端已启动 TCP Server。</translation>
+    </message>
+    <message>
         <source>自动样例随配置更新；粘贴 HEX 后保留，清空可恢复自动生成</source>
         <translation>自动样例随配置更新；粘贴 HEX 后保留，清空可恢复自动生成</translation>
     </message>
@@ -3286,6 +3642,322 @@
     <message>
         <source>由帧协议模板定义数据字段，按设备地址区分曲线。</source>
         <translation>由帧协议模板定义数据字段，按设备地址区分曲线。</translation>
+    </message>
+    <message>
+        <source>8 通道 float32 参数下发，通道编号与固件 parameter[0..7] 对应。</source>
+        <translation>8 通道 float32 参数下发，通道编号与固件 parameter[0..7] 对应。</translation>
+    </message>
+    <message>
+        <source>TCP 客户端填写远端地址；TCP 服务端填写本地监听地址。UDP 使用数字 IP 地址。</source>
+        <translation>TCP 客户端填写远端地址；TCP 服务端填写本地监听地址。UDP 使用数字 IP 地址。</translation>
+    </message>
+    <message>
+        <source>UDP 本地地址</source>
+        <translation>UDP 本地地址</translation>
+    </message>
+    <message>
+        <source>UDP 本地端口</source>
+        <translation>UDP 本地端口</translation>
+    </message>
+    <message>
+        <source>上一帧</source>
+        <translation>上一帧</translation>
+    </message>
+    <message>
+        <source>下一帧</source>
+        <translation>下一帧</translation>
+    </message>
+    <message>
+        <source>二值化</source>
+        <translation>二值化</translation>
+    </message>
+    <message>
+        <source>保存图片</source>
+        <translation>保存图片</translation>
+    </message>
+    <message>
+        <source>保存数据</source>
+        <translation>保存数据</translation>
+    </message>
+    <message>
+        <source>保存波形</source>
+        <translation>保存波形</translation>
+    </message>
+    <message>
+        <source>保存波形图片</source>
+        <translation>保存波形图片</translation>
+    </message>
+    <message>
+        <source>全部客户端</source>
+        <translation>全部客户端</translation>
+    </message>
+    <message>
+        <source>加载数据</source>
+        <translation>加载数据</translation>
+    </message>
+    <message>
+        <source>加载波形</source>
+        <translation>加载波形</translation>
+    </message>
+    <message>
+        <source>协议已切换，等待新数据</source>
+        <translation>协议已切换，等待新数据</translation>
+    </message>
+    <message>
+        <source>参数名称</source>
+        <translation>参数名称</translation>
+    </message>
+    <message>
+        <source>参数调试</source>
+        <translation>参数调试</translation>
+    </message>
+    <message>
+        <source>发送内容过长</source>
+        <translation>发送内容过长</translation>
+    </message>
+    <message>
+        <source>固定 X 轴</source>
+        <translation>固定 X 轴</translation>
+    </message>
+    <message>
+        <source>固定 Y 轴</source>
+        <translation>固定 Y 轴</translation>
+    </message>
+    <message>
+        <source>图像录制失败</source>
+        <translation>图像录制失败</translation>
+    </message>
+    <message>
+        <source>图片无效或超过 4 百万像素</source>
+        <translation>图片无效或超过 4 百万像素</translation>
+    </message>
+    <message>
+        <source>图片查看</source>
+        <translation>图片查看</translation>
+    </message>
+    <message>
+        <source>地址 / 主机名</source>
+        <translation>地址 / 主机名</translation>
+    </message>
+    <message>
+        <source>实时图像</source>
+        <translation>实时图像</translation>
+    </message>
+    <message>
+        <source>客户端</source>
+        <translation>客户端</translation>
+    </message>
+    <message>
+        <source>帧</source>
+        <translation>帧</translation>
+    </message>
+    <message>
+        <source>录制</source>
+        <translation>录制</translation>
+    </message>
+    <message>
+        <source>录制图像</source>
+        <translation>录制图像</translation>
+    </message>
+    <message>
+        <source>录制文件包含无效图像</source>
+        <translation>录制文件包含无效图像</translation>
+    </message>
+    <message>
+        <source>录制文件损坏</source>
+        <translation>录制文件损坏</translation>
+    </message>
+    <message>
+        <source>录制文件格式无效</source>
+        <translation>录制文件格式无效</translation>
+    </message>
+    <message>
+        <source>录制文件没有图像</source>
+        <translation>录制文件没有图像</translation>
+    </message>
+    <message>
+        <source>快捷键</source>
+        <translation>快捷键</translation>
+    </message>
+    <message>
+        <source>恢复默认配置</source>
+        <translation>恢复默认配置</translation>
+    </message>
+    <message>
+        <source>手柄窗口激活时快捷键生效；每次按下发送一次，自动追加 CRLF。</source>
+        <translation>手柄窗口激活时快捷键生效；每次按下发送一次，自动追加 CRLF。</translation>
+    </message>
+    <message>
+        <source>打开图片</source>
+        <translation>打开图片</translation>
+    </message>
+    <message>
+        <source>打开录制</source>
+        <translation>打开录制</translation>
+    </message>
+    <message>
+        <source>按键</source>
+        <translation>按键</translation>
+    </message>
+    <message>
+        <source>摄像头图传</source>
+        <translation>摄像头图传</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>旋转</source>
+        <translation>旋转</translation>
+    </message>
+    <message>
+        <source>无法保存图片</source>
+        <translation>无法保存图片</translation>
+    </message>
+    <message>
+        <source>显示</source>
+        <translation>显示</translation>
+    </message>
+    <message>
+        <source>显示全部</source>
+        <translation>显示全部</translation>
+    </message>
+    <message>
+        <source>显示边线</source>
+        <translation>显示边线</translation>
+    </message>
+    <message>
+        <source>最大值</source>
+        <translation>最大值</translation>
+    </message>
+    <message>
+        <source>最小值</source>
+        <translation>最小值</translation>
+    </message>
+    <message>
+        <source>最新值</source>
+        <translation>最新值</translation>
+    </message>
+    <message>
+        <source>未连接：先在工作台连接串口或网络</source>
+        <translation>未连接：先在工作台连接串口或网络</translation>
+    </message>
+    <message>
+        <source>步进</source>
+        <translation>步进</translation>
+    </message>
+    <message>
+        <source>波形文件格式无效</source>
+        <translation>波形文件格式无效</translation>
+    </message>
+    <message>
+        <source>波形文件过大</source>
+        <translation>波形文件过大</translation>
+    </message>
+    <message>
+        <source>等待摄像头图像</source>
+        <translation>等待摄像头图像</translation>
+    </message>
+    <message>
+        <source>网络连接</source>
+        <translation>网络连接</translation>
+    </message>
+    <message>
+        <source>置顶</source>
+        <translation>置顶</translation>
+    </message>
+    <message>
+        <source>自动跟随</source>
+        <translation>自动跟随</translation>
+    </message>
+    <message>
+        <source>自适应 / 原始大小</source>
+        <translation>自适应 / 原始大小</translation>
+    </message>
+    <message>
+        <source>虚拟手柄</source>
+        <translation>虚拟手柄</translation>
+    </message>
+    <message>
+        <source>虚拟示波器</source>
+        <translation>虚拟示波器</translation>
+    </message>
+    <message>
+        <source>视频回放</source>
+        <translation>视频回放</translation>
+    </message>
+    <message>
+        <source>视频帧不可用</source>
+        <translation>视频帧不可用</translation>
+    </message>
+    <message>
+        <source>请先连接串口或网络</source>
+        <translation>请先连接串口或网络</translation>
+    </message>
+    <message>
+        <source>调参需要选择 SeekFree V1 或 V2 协议</source>
+        <translation>调参需要选择 SeekFree V1 或 V2 协议</translation>
+    </message>
+    <message>
+        <source>调整后立即发送</source>
+        <translation>调整后立即发送</translation>
+    </message>
+    <message>
+        <source>连接失败</source>
+        <translation>连接失败</translation>
+    </message>
+    <message>
+        <source>连接方式</source>
+        <translation>连接方式</translation>
+    </message>
+    <message>
+        <source>逐飞工具</source>
+        <translation>逐飞工具</translation>
+    </message>
+    <message>
+        <source>逐飞手柄</source>
+        <translation>逐飞手柄</translation>
+    </message>
+    <message>
+        <source>逐飞调参</source>
+        <translation>逐飞调参</translation>
+    </message>
+    <message>
+        <source>通道名称</source>
+        <translation>通道名称</translation>
+    </message>
+    <message>
+        <source>重置接收</source>
+        <translation>重置接收</translation>
+    </message>
+    <message>
+        <source>取消连接</source>
+        <translation>取消连接</translation>
+    </message>
+    <message>
+        <source>X 轴起点</source>
+        <translation>X 轴起点</translation>
+    </message>
+    <message>
+        <source>X 轴跨度</source>
+        <translation>X 轴跨度</translation>
+    </message>
+    <message>
+        <source>Y 轴起点</source>
+        <translation>Y 轴起点</translation>
+    </message>
+    <message>
+        <source>Y 轴跨度</source>
+        <translation>Y 轴跨度</translation>
+    </message>
+    <message>
+        <source>弹出面板</source>
+        <translation>弹出面板</translation>
+    </message>
+    <message>
+        <source>此面板已弹出，关闭独立窗口可还原。</source>
+        <translation>此面板已弹出，关闭独立窗口可还原。</translation>
     </message>
 </context>
 <context>

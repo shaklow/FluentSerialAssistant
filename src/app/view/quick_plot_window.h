@@ -40,8 +40,7 @@ class QuickPlotWindow : public QWidget
     void setProtocolTemplates(const QList<AppProtocol::ProtocolTemplate> &protocolTemplates);
     void setProtocolTemplate(const AppProtocol::ProtocolTemplate &protocolTemplate);
     bool requiresProtocolPayload() const;
-    bool isPlottingActive() const;
-    bool isPaused() const;
+    bool usesTelemetryStream() const;
 
   signals:
     void editTemplateRequested(const QString &name);
@@ -82,7 +81,7 @@ class QuickPlotWindow : public QWidget
     void rebuildPlot(int channel);
     void updateStatus();
     void updateProtocolName();
-    void setPlottingActive(bool active);
+    void setPlotVisible(bool visible);
     void setPaused(bool paused);
     void showParserSettings();
     void exportCsv();
@@ -106,6 +105,7 @@ class QuickPlotWindow : public QWidget
     QHash<QString, ChannelTransform> m_channelTransforms;
     QVector<PlotRow> m_rows;
     AppPlot::ParserConfig m_parserConfig;
+    AppPlot::TelemetryStream m_telemetryStream;
     QList<AppProtocol::ProtocolTemplate> m_protocolTemplates;
     AppProtocol::ProtocolTemplate m_protocolTemplate;
     QByteArray m_frameBuffer;
@@ -113,7 +113,7 @@ class QuickPlotWindow : public QWidget
     int m_nextSample = 0;
     int m_plotRefreshRate = 0;
     bool m_paused = false;
-    bool m_plottingActive = false;
+    bool m_plotVisible = false;
     bool m_channelsLimited = false;
     bool m_hasProtocolTemplate = false;
     bool m_followTemplateFields = false;

@@ -99,6 +99,8 @@ void WorkbenchPage::locateRecordInTerminal(qint64 recordId)
     }
 
     const int recordIndex = static_cast<int>(offset);
+    m_workspaceSwitch->setCurrentItem(QStringLiteral("terminal"));
+    setTerminalDisplay(m_terminalView);
     if (m_terminalFilterCombo && m_terminalFilterCombo->currentData().toString() != QStringLiteral("all")) {
         const int allIndex = m_terminalFilterCombo->findData(QStringLiteral("all"));
         if (allIndex >= 0) {

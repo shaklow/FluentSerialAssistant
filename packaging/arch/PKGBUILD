@@ -1,0 +1,64 @@
+# Build the current checkout and its initialized submodule, including PR sources.
+# This recipe is for CI and local builds, not the AUR.
+pkgname=fluent-serial-assistant
+pkgver=0.1.30
+pkgrel=14
+pkgdesc='Fluent Qt serial terminal with protocol analysis, plotting, CLI and MCP control'
+arch=('x86_64')
+url='https://github.com/txp666/FluentSerialAssistant'
+license=('GPL-3.0-only')
+depends=('gcc-libs' 'glibc' 'qt6-base>=6.12' 'qt6-svg>=6.12'
+         'qt6-serialport>=6.12' 'qt6-5compat>=6.12' 'qt6-declarative>=6.12')
+makedepends=('cmake' 'git' 'ninja' 'python')
+checkdepends=('ttf-dejavu')
+optdepends=('qt6-wayland: native Wayland support'
+            'xorg-xwayland: default X11 launcher on Wayland desktops'
+            'noto-fonts-cjk: Chinese fonts')
+# Keep CI memory usage bounded and produce a single installable package.
+options=('!lto' '!debug')
+
+_source_dir="$(cd "$startdir/../.." && pwd)"
+
+pkgver() {
+    local version
+    version=$(sed -n 's/^[[:space:]]*VERSION[[:space:]]\+\([0-9][0-9.]*\).*/\1/p' \
+        "$_source_dir/CMakeLists.txt")
+    test -n "$version"
+    printf '%s.r%s.g%s' "$version" \
+        "$(git -C "$_source_dir" rev-list --count HEAD)" \
+        "$(git -C "$_source_dir" rev-parse --short=12 HEAD)"
+}
+
+build() {
+    cmake -S "$_source_dir" -B "$srcdir/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_SKIP_RPATH=ON \
+        -DBUILD_TESTING=ON
+    cmake --build "$srcdir/build"
+}
+
+check() {
+    QT_QPA_PLATFORM=offscreen ctest --test-dir "$srcdir/build" \
+        --output-on-failure --no-tests=error
+}
+
+package() {
+    local app
+    # Native Arch packages use system Qt; CMake's release install also deploys Qt.
+    for app in FluentSerialAssistant fluentserial-cli fluentserial-mcp; do
+        install -Dm755 "$srcdir/build/$app" "$pkgdir/usr/bin/$app"
+    done
+    install -Dm755 "$_source_dir/packaging/arch/fluent-serial-assistant" \
+        "$pkgdir/usr/bin/fluent-serial-assistant"
+    install -Dm644 "$_source_dir/packaging/linux/io.github.txp666.FluentSerialAssistant.desktop" \
+        "$pkgdir/usr/share/applications/io.github.txp666.FluentSerialAssistant.desktop"
+    sed -i 's/^Exec=.*/Exec=fluent-serial-assistant/' \
+        "$pkgdir/usr/share/applications/io.github.txp666.FluentSerialAssistant.desktop"
+    install -Dm644 "$_source_dir/logo.png" \
+        "$pkgdir/usr/share/icons/hicolor/512x512/apps/io.github.txp666.FluentSerialAssistant.png"
+    install -Dm644 "$_source_dir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -d "$pkgdir/usr/share/doc/$pkgname"
+    cp -a "$_source_dir/README.md" "$_source_dir/README_EN.md" \
+        "$_source_dir/CHANGELOG.md" "$_source_dir/docs" "$pkgdir/usr/share/doc/$pkgname/"
+}

@@ -11,6 +11,9 @@
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
+#include <QtNetwork/QTcpServer>
+#include <QtNetwork/QTcpSocket>
+#include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #ifdef Q_OS_UNIX
@@ -118,6 +121,113 @@ class WorkbenchReliabilityTest : public QObject
     {
         VirtualSerialPair::instance()->setEnabled(false);
         QCoreApplication::processEvents();
+    }
+
+    void refusedInitialTcpConnectionDoesNotRetry()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        SerialPortConfig config;
+        config.portName = QStringLiteral("tcp://127.0.0.1:%1").arg(server.serverPort());
+        server.close();
+        WorkbenchPage page(nullptr, false, false);
+        page.m_autoReconnectCheck->setChecked(true);
+        page.m_reconnectTimer.setInterval(30);
+        auto *transport = page.m_serial.networkTransport();
+        QSignalSpy attempts(transport, &NetworkTransport::opening);
+        QSignalSpy closed(transport, &NetworkTransport::closed);
+        QSignalSpy errors(transport, &NetworkTransport::errorOccurred);
+        QString error;
+        QVERIFY2(page.controlConnect(config, &error), qPrintable(error));
+        QTRY_VERIFY(!closed.isEmpty());
+        QTest::qWait(150);
+        QCOMPARE(attempts.size(), 1);
+        QCOMPARE(errors.size(), 1);
+        QVERIFY(errors.first()[0].toString().contains(config.portName));
+        QVERIFY(errors.first()[0].toString().contains(QStringLiteral("TCP Server")));
+        QVERIFY(!page.m_reconnectTimer.isActive());
+        QCOMPARE(page.m_connectButton->text(), AppI18n::text("连接"));
+        QVERIFY(page.m_portCombo->isEnabled());
+    }
+
+    void droppedTcpConnectionRetriesUntilCancelled_data()
+    {
+        QTest::addColumn<int>("cancelAction");
+        QTest::newRow("connection-button") << 0;
+        QTest::newRow("disable-reconnect") << 1;
+        QTest::newRow("control-disconnect") << 2;
+    }
+
+    void droppedTcpConnectionRetriesUntilCancelled()
+    {
+        QFETCH(int, cancelAction);
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        WorkbenchPage page(nullptr, false, false);
+        page.m_autoReconnectCheck->setChecked(true);
+        page.m_reconnectTimer.setInterval(30);
+        auto *transport = page.m_serial.networkTransport();
+        QSignalSpy attempts(transport, &NetworkTransport::opening);
+        QSignalSpy errors(transport, &NetworkTransport::errorOccurred);
+        SerialPortConfig config;
+        config.portName = QStringLiteral("tcp://127.0.0.1:%1").arg(server.serverPort());
+        QString error;
+        QVERIFY2(page.controlConnect(config, &error), qPrintable(error));
+        QTRY_VERIFY(page.m_serial.isOpen() && server.hasPendingConnections());
+        QScopedPointer<QTcpSocket> peer(server.nextPendingConnection());
+        server.close();
+        peer->abort();
+        QTRY_VERIFY(errors.size() >= 2);
+        // Give the pending asynchronous refusal time to finish before testing
+        // cancellation between retries, without racing the next short timer tick.
+        page.m_reconnectTimer.setInterval(1000);
+        QTRY_VERIFY(!transport->isActive());
+        QVERIFY(page.m_reconnectTimer.isActive());
+        QCOMPARE(page.m_connectButton->text(), AppI18n::text("取消连接"));
+        if (cancelAction == 0)
+            page.m_connectButton->click();
+        else if (cancelAction == 1)
+            page.m_autoReconnectCheck->setChecked(false);
+        else
+            page.controlDisconnect();
+        const auto count = attempts.size();
+        page.attemptReconnect(); // A queued retry must also respect cancellation.
+        QTest::qWait(150);
+        QCOMPARE(attempts.size(), count);
+        QVERIFY(!page.m_reconnectTimer.isActive());
+        QCOMPARE(page.m_connectButton->text(), AppI18n::text("连接"));
+        QVERIFY(page.m_portCombo->isEnabled());
+    }
+
+    void droppedTcpConnectionRecoversWhenServerReturns()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        const auto port = server.serverPort();
+        WorkbenchPage page(nullptr, false, false);
+        page.m_autoReconnectCheck->setChecked(true);
+        page.m_reconnectTimer.setInterval(30);
+        auto *transport = page.m_serial.networkTransport();
+        QSignalSpy errors(transport, &NetworkTransport::errorOccurred);
+        SerialPortConfig config;
+        config.portName = QStringLiteral("tcp://127.0.0.1:%1").arg(port);
+        QString error;
+        QVERIFY2(page.controlConnect(config, &error), qPrintable(error));
+        QTRY_VERIFY(page.m_serial.isOpen() && server.hasPendingConnections());
+        QScopedPointer<QTcpSocket> peer(server.nextPendingConnection());
+        server.close();
+        peer->abort();
+        QTRY_VERIFY(errors.size() >= 2);
+        QVERIFY(server.listen(QHostAddress::LocalHost, port));
+        QTRY_VERIFY(page.m_serial.isOpen() && server.hasPendingConnections());
+        QVERIFY(!page.m_reconnectTimer.isActive());
+        page.controlDisconnect();
+        // A fresh manual attempt must not inherit the previous session's retry state.
+        server.close();
+        errors.clear();
+        QVERIFY2(page.controlConnect(config, &error), qPrintable(error));
+        QTRY_VERIFY(!errors.isEmpty() && !transport->isActive());
+        QVERIFY(!page.m_reconnectTimer.isActive());
     }
 
     void longMacroSequenceRunsStepsFromTheEventLoop()
@@ -402,6 +512,7 @@ class WorkbenchReliabilityTest : public QObject
     void sidePanelEditsKeepTheirBottomBorder()
     {
         WorkbenchPage page(nullptr, false, false);
+        page.m_sidebarToggle->setChecked(true);
         page.show();
         QVERIFY(QTest::qWaitForWindowExposed(&page));
         const auto cards = page.m_sidePanel->findChildren<FluentQt::ExpandSettingCard *>();

@@ -89,6 +89,10 @@ QString protocolHint(AppPlot::Protocol protocol)
         return AppI18n::text("递归读取 JSON 对象和数组中的数字，字段使用路径名称。");
     case AppPlot::Protocol::Binary:
         return AppI18n::text("按字节偏移读取数值，换算结果 = 原始值 × 比例 + 加值。");
+    case AppPlot::Protocol::FireWater:
+        return AppI18n::text("逗号分隔的数值，每行以换行结束，可在数字前加上名称和冒号。");
+    case AppPlot::Protocol::JustFloat:
+        return AppI18n::text("小端 32 位浮点数组，以 00 00 80 7F 作为帧尾。");
     default:
         return AppI18n::text("提取文本每行中的全部数字，按顺序生成 CH1、CH2 等通道。");
     }
@@ -107,6 +111,10 @@ QString PlotParserDialog::protocolName(AppPlot::Protocol protocol)
         return AppI18n::text("JSON 对象");
     case AppPlot::Protocol::Binary:
         return AppI18n::text("二进制字段");
+    case AppPlot::Protocol::FireWater:
+        return QStringLiteral("FireWater");
+    case AppPlot::Protocol::JustFloat:
+        return QStringLiteral("JustFloat");
     default:
         return AppI18n::text("全部数字");
     }
@@ -473,6 +481,7 @@ void PlotParserDialog::updateProtocolControls()
     AppPlot::Protocol protocol;
     const bool selected = AppPlot::protocolFromKey(m_protocolCombo->currentData().toString(), &protocol);
     const bool binary = selected && protocol == AppPlot::Protocol::Binary;
+    const bool binarySample = binary || (selected && protocol == AppPlot::Protocol::JustFloat);
     m_binaryContainer->setVisible(binary);
     m_templateContainer->setVisible(binary && usesProtocolTemplate());
     const bool templateFields = usesTemplateFields();
@@ -488,17 +497,17 @@ void PlotParserDialog::updateProtocolControls()
                             : selected             ? protocolHint(protocol)
                                                    : AppI18n::text("每个曲线窗口都需要单独选择协议。"));
     m_fieldsEdit->setEnabled(selected);
-    if (binary != m_binarySample) {
+    if (binarySample != m_binarySample) {
         // Binary fields read bytes while the other protocols read text. Keep the
         // sample's bytes and only change how they are shown, so a sample left
         // from the previous protocol never makes the new one invalid.
-        m_binarySample = binary;
+        m_binarySample = binarySample;
         const QString sample = m_sampleEdit->toPlainText();
         const bool hex = m_sampleModeCombo->currentData().toString() == QStringLiteral("hex");
         QString converted = sample;
-        if (binary && !hex) {
+        if (binarySample && !hex) {
             converted = bytesToHex(sample.toUtf8());
-        } else if (!binary && hex) {
+        } else if (!binarySample && hex) {
             const HexParseResult parsed = parseHexPayload(sample);
             if (parsed.ok) {
                 converted = QString::fromUtf8(parsed.bytes);
@@ -507,7 +516,7 @@ void PlotParserDialog::updateProtocolControls()
         const QSignalBlocker modeBlocker(m_sampleModeCombo);
         const QSignalBlocker sampleBlocker(m_sampleEdit);
         m_sampleModeCombo->setCurrentIndex(
-            m_sampleModeCombo->findData(binary ? QStringLiteral("hex") : QStringLiteral("text")));
+            m_sampleModeCombo->findData(binarySample ? QStringLiteral("hex") : QStringLiteral("text")));
         if (converted != sample) {
             m_sampleEdit->setPlainText(converted);
         }
@@ -570,7 +579,9 @@ void PlotParserDialog::updatePreview()
     // part to keep typing responsive.
     constexpr int MaximumPreviewCharacters = 64 * 1024;
     int previewedLines = 0;
-    if (config.protocol != AppPlot::Protocol::Binary && text.size() > MaximumPreviewCharacters) {
+    if (AppPlot::isTelemetryStream(config.protocol) && frame.size() > MaximumPreviewCharacters) {
+        frame.truncate(MaximumPreviewCharacters);
+    } else if (config.protocol != AppPlot::Protocol::Binary && text.size() > MaximumPreviewCharacters) {
         const qsizetype lineEnd = text.lastIndexOf(QLatin1Char('\n'), MaximumPreviewCharacters);
         text.truncate(lineEnd > 0 ? lineEnd : MaximumPreviewCharacters);
         previewedLines = int(text.count(QLatin1Char('\n'))) + 1;
@@ -624,14 +635,20 @@ void PlotParserDialog::loadExample()
         example = bytesToHex(usesProtocolTemplate() ? AppProtocol::exampleFrame(protocolTemplate())
                                                     : QByteArray::fromHex("6400C80000004841"));
         break;
+    case AppPlot::Protocol::FireWater:
+        example = QStringLiteral("samples:24.8,60.5,101.3\nsamples:25.1,61.2,101.2\n");
+        break;
+    case AppPlot::Protocol::JustFloat:
+        example = QStringLiteral("00 00 80 3F 00 00 20 C0 00 00 80 7F\n00 00 00 40 00 00 40 C0 00 00 80 7F");
+        break;
     default:
         example = QStringLiteral("24.8 60.5 101.3\n25.1 61.2 101.2");
         break;
     }
     {
         const QSignalBlocker blocker(m_sampleModeCombo);
-        m_sampleModeCombo->setCurrentIndex(m_sampleModeCombo->findData(
-            protocol == AppPlot::Protocol::Binary ? QStringLiteral("hex") : QStringLiteral("text")));
+        const bool hex = protocol == AppPlot::Protocol::Binary || protocol == AppPlot::Protocol::JustFloat;
+        m_sampleModeCombo->setCurrentIndex(m_sampleModeCombo->findData(hex ? QStringLiteral("hex") : QStringLiteral("text")));
     }
     m_sampleEdit->setPlainText(example);
     updatePreview();

@@ -1,5 +1,6 @@
 #include "app/view/workbench/workbench_page_internal.h"
 
+#include "app/control/session_telemetry.h"
 #include "app/view/quick_plot_window.h"
 
 using namespace WorkbenchPagePrivate;
@@ -18,6 +19,13 @@ void selectComboData(FluentQt::ComboBox *combo, int value)
 }
 
 } // namespace
+
+AppControl::SessionTelemetry &WorkbenchPage::controlTelemetry()
+{
+    if (!m_controlTelemetry)
+        m_controlTelemetry = std::make_unique<AppControl::SessionTelemetry>();
+    return *m_controlTelemetry;
+}
 
 AppControl::SessionStatus WorkbenchPage::controlStatus() const
 {
@@ -53,9 +61,10 @@ bool WorkbenchPage::controlConnect(const SerialPortConfig &config, QString *erro
         return false;
     }
 
-    if (m_serial.isOpen()) {
+    m_reconnectTimer.stop();
+    m_reconnectEligible = false;
+    if (m_serial.isOpen() || m_serial.networkTransport()->isActive()) {
         m_manualDisconnect = true;
-        m_reconnectTimer.stop();
         m_serial.closePort();
     }
 
@@ -98,8 +107,10 @@ bool WorkbenchPage::controlConnect(const SerialPortConfig &config, QString *erro
 void WorkbenchPage::controlDisconnect()
 {
     m_manualDisconnect = true;
+    m_reconnectEligible = false;
     m_reconnectTimer.stop();
     m_serial.closePort();
+    updateConnectionUi(false);
 }
 
 bool WorkbenchPage::controlSendBytes(const QByteArray &data, const QString &source, QString *error)
@@ -219,10 +230,10 @@ bool WorkbenchPage::controlShowPlot(const AppPlot::ParserConfig &config, bool cl
     }
 
     const auto protocolTemplate = selectedProtocolTemplate();
-    const bool usesPayload = config.protocol == AppPlot::Protocol::Binary &&
-                             config.binarySource == AppPlot::BinarySource::Payload;
+    const bool usesPayload =
+        config.protocol == AppPlot::Protocol::Binary && config.binarySource == AppPlot::BinarySource::Payload;
     QuickPlotWindow *plotWindow = m_controlPlotWindow;
-    if (!plotWindow || !plotWindow->isVisible()) {
+    if (!plotWindow) {
         plotWindow = createQuickPlotWindow(config, usesPayload ? &protocolTemplate : nullptr);
         m_controlPlotWindow = plotWindow;
     } else {
@@ -233,17 +244,13 @@ bool WorkbenchPage::controlShowPlot(const AppPlot::ParserConfig &config, bool cl
     }
     if (!plotWindow || !plotWindow->configureParser(config)) {
         if (error) {
-            *error = QStringLiteral("Failed to configure the plot window");
+            *error = QStringLiteral("Failed to configure the plot");
         }
         return false;
     }
     if (clear) {
         plotWindow->clearData();
     }
-    if (plotWindow->isMinimized()) {
-        plotWindow->showNormal();
-    }
-    plotWindow->raise();
-    plotWindow->activateWindow();
+    selectQuickPlot(plotWindow);
     return true;
 }

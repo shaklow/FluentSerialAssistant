@@ -10,6 +10,8 @@
 
 namespace AppControl {
 
+class SessionTelemetry;
+
 struct SessionStatus
 {
     QString id;
@@ -53,6 +55,7 @@ class SessionControl
     virtual QList<ProtocolSnapshot> controlProtocols() const = 0;
     virtual bool controlSelectProtocol(const QString &name, bool enabled, QString *error) = 0;
     virtual bool controlShowPlot(const AppPlot::ParserConfig &config, bool clear, QString *error) = 0;
+    virtual SessionTelemetry &controlTelemetry() = 0;
 };
 
 } // namespace AppControl

@@ -8,6 +8,7 @@
 #include <QtCore/QTextStream>
 
 #include <cstdio>
+#include <limits>
 
 namespace {
 
@@ -117,6 +118,11 @@ QString actionForTool(const QString &name)
         {QStringLiteral("protocol_list"), QStringLiteral("protocol.list")},
         {QStringLiteral("protocol_select"), QStringLiteral("protocol.select")},
         {QStringLiteral("plot_open"), QStringLiteral("plot.open")},
+        {QStringLiteral("telemetry_configure"), QStringLiteral("telemetry.configure")},
+        {QStringLiteral("telemetry_read"), QStringLiteral("telemetry.read")},
+        {QStringLiteral("telemetry_check_value"), QStringLiteral("telemetry.check")},
+        {QStringLiteral("telemetry_get_image"), QStringLiteral("telemetry.image")},
+        {QStringLiteral("seekfree_set_parameter"), QStringLiteral("seekfree.parameter.set")},
     };
     return actions.value(name);
 }
@@ -274,12 +280,19 @@ QJsonObject McpServer::handleToolCall(const QJsonValue &id, const QJsonObject &p
         structured.insert(QStringLiteral("error"), controlResponse.value(QStringLiteral("error")));
     }
 
+    const auto bitmap = structured.take(QStringLiteral("imageBase64")).toString();
     QJsonObject textContent;
     textContent.insert(QStringLiteral("type"), QStringLiteral("text"));
     textContent.insert(QStringLiteral("text"),
                        QString::fromUtf8(QJsonDocument(structured).toJson(QJsonDocument::Compact)));
     QJsonObject toolResult;
-    toolResult.insert(QStringLiteral("content"), QJsonArray{textContent});
+    QJsonArray content{textContent};
+    if (!bitmap.isEmpty()) {
+        content.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("image")},
+                                   {QStringLiteral("mimeType"), structured.value(QStringLiteral("mimeType"))},
+                                   {QStringLiteral("data"), bitmap}});
+    }
+    toolResult.insert(QStringLiteral("content"), content);
     toolResult.insert(QStringLiteral("structuredContent"), structured);
     toolResult.insert(QStringLiteral("isError"), !ok);
     return jsonRpcResult(id, toolResult);
@@ -394,7 +407,8 @@ QJsonArray McpServer::tools() const
         QStringLiteral("protocol"),
         stringProperty(QStringLiteral("How received data is converted to curve values."),
                        QJsonArray{QStringLiteral("numbers"), QStringLiteral("delimited"), QStringLiteral("keyValue"),
-                                  QStringLiteral("json"), QStringLiteral("binary")}));
+                                  QStringLiteral("json"), QStringLiteral("binary"), QStringLiteral("fireWater"),
+                                  QStringLiteral("justFloat")}));
     QJsonObject fieldsProperty;
     fieldsProperty.insert(QStringLiteral("type"), QStringLiteral("array"));
     fieldsProperty.insert(QStringLiteral("description"),
@@ -441,6 +455,64 @@ QJsonArray McpServer::tools() const
                                       "multi-word key-value fields, nested JSON, field selection, and typed binary "
                                       "frame or protocol-payload fields."),
                        objectSchema(plotProperties), false, false, true));
+
+    const auto protocols = QJsonArray{QStringLiteral("seekFreeV1"), QStringLiteral("seekFreeV2")};
+    auto telemetryConfig = optionalSessionProperties();
+    telemetryConfig.insert(
+        QStringLiteral("protocol"),
+        stringProperty(QStringLiteral("Parser for incoming telemetry, or off to stop capture."),
+                       QJsonArray{QStringLiteral("off"), QStringLiteral("keyValue"), QStringLiteral("fireWater"),
+                                  QStringLiteral("justFloat"), protocols.at(0), protocols.at(1)}));
+    telemetryConfig.insert(QStringLiteral("imageId"), integerProperty(QStringLiteral("VOFA+ image ID to capture."), 0,
+                                                                      std::numeric_limits<int>::max(), 0));
+    result.append(tool(QStringLiteral("telemetry_configure"), QStringLiteral("Configure telemetry capture"),
+                       QStringLiteral("Capture incoming samples for one GUI session, including while the canvas is "
+                                      "closed. Key-value mode reads LF-terminated UTF-8 lines. Changing the parser "
+                                      "or image ID clears previous samples and images."),
+                       objectSchema(telemetryConfig, QJsonArray{QStringLiteral("protocol")}), false, true, true));
+
+    const QJsonObject cursor{{QStringLiteral("type"), QStringLiteral("integer")},
+                             {QStringLiteral("minimum"), 0},
+                             {QStringLiteral("description"), QStringLiteral("Read only samples after this cursor.")}};
+    auto telemetryRead = optionalSessionProperties();
+    telemetryRead.insert(QStringLiteral("after"), cursor);
+    telemetryRead.insert(QStringLiteral("limit"), integerProperty(QStringLiteral("Samples per page."), 1, 64, 32));
+    result.append(tool(QStringLiteral("telemetry_read"), QStringLiteral("Read structured telemetry"),
+                       QStringLiteral("Return timestamped samples with named values and a nextCursor. Omit after to "
+                                      "read the latest samples. A historyLost flag signals an overflow or reset."),
+                       objectSchema(telemetryRead), true));
+
+    auto telemetryCheck = optionalSessionProperties();
+    telemetryCheck.insert(QStringLiteral("after"), cursor);
+    telemetryCheck.insert(QStringLiteral("field"), stringProperty(QStringLiteral("Firmware feedback field or CHn.")));
+    telemetryCheck.insert(QStringLiteral("expected"), QJsonObject{{QStringLiteral("type"), QStringLiteral("number")}});
+    auto tolerance = numberProperty(QStringLiteral("Maximum absolute difference."), 0.0);
+    tolerance.insert(QStringLiteral("minimum"), 0);
+    telemetryCheck.insert(QStringLiteral("tolerance"), tolerance);
+    result.append(tool(QStringLiteral("telemetry_check_value"), QStringLiteral("Check device-reported value"),
+                       QStringLiteral("Compare the latest matching field after a send's telemetryCursor. Returns "
+                                      "matched, different, pending or historyLost. Configure telemetry and use "
+                                      "a field that the device actually reports as parameter feedback."),
+                       objectSchema(telemetryCheck, QJsonArray{QStringLiteral("after"), QStringLiteral("field"),
+                                                               QStringLiteral("expected")}),
+                       true));
+
+    result.append(tool(QStringLiteral("telemetry_get_image"), QStringLiteral("Get the latest device image"),
+                       QStringLiteral("Return a PNG preview of the configured VOFA+ image or SeekFree camera "
+                                      "frame with its original dimensions and timestamp."),
+                       objectSchema(optionalSessionProperties()), true));
+
+    auto seekFree = optionalSessionProperties();
+    seekFree.insert(QStringLiteral("protocol"), stringProperty(QStringLiteral("SeekFree wire protocol."), protocols));
+    seekFree.insert(QStringLiteral("channel"), integerProperty(QStringLiteral("Parameter channel."), 1, 8, 1));
+    seekFree.insert(QStringLiteral("value"), QJsonObject{{QStringLiteral("type"), QStringLiteral("number")}});
+    result.append(tool(QStringLiteral("seekfree_set_parameter"), QStringLiteral("Send a SeekFree parameter"),
+                       QStringLiteral("Encode and send an explicit SeekFree V1/V2 Float32 parameter write. Returns "
+                                      "the value encoded on the wire and a telemetryCursor for later verification. "
+                                      "A successful send does not imply device acknowledgement."),
+                       objectSchema(seekFree, QJsonArray{QStringLiteral("protocol"), QStringLiteral("channel"),
+                                                         QStringLiteral("value")}),
+                       false, true, false, true));
     return result;
 }
 

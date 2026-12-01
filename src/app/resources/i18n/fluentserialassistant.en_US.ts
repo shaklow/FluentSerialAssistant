@@ -4,6 +4,362 @@
 <context>
     <name>AppText</name>
     <message>
+        <source>显示会话窗口</source>
+        <translation>Show session window</translation>
+    </message>
+    <message>
+        <source>移回主窗口</source>
+        <translation>Return to main window</translation>
+    </message>
+    <message>
+        <source>弹出会话</source>
+        <translation>Pop out session</translation>
+    </message>
+    <message>
+        <source>此会话正在独立窗口运行。</source>
+        <translation>This session is open in a separate window.</translation>
+    </message>
+    <message>
+        <source>当前会话</source>
+        <translation>Current session</translation>
+    </message>
+    <message>
+        <source>3D 姿态</source>
+        <translation>3D attitude</translation>
+    </message>
+    <message>
+        <source>等待姿态通道数据</source>
+        <translation>Waiting for attitude channels</translation>
+    </message>
+    <message>
+        <source>数据流</source>
+        <translation>Data flows</translation>
+    </message>
+    <message>
+        <source>会话 → 协议 → 控件</source>
+        <translation>Session → Protocol → Widget</translation>
+    </message>
+    <message>
+        <source>处理</source>
+        <translation>Processing</translation>
+    </message>
+    <message>
+        <source>会话不可用（%1）</source>
+        <translation>Session unavailable (%1)</translation>
+    </message>
+    <message>
+        <source>数据来源</source>
+        <translation>Data source</translation>
+    </message>
+    <message>
+        <source>跟随画布协议</source>
+        <translation>Use canvas default</translation>
+    </message>
+    <message>
+        <source>输入协议</source>
+        <translation>Input protocol</translation>
+    </message>
+    <message>
+        <source>移动平均点数</source>
+        <translation>Moving average samples</translation>
+    </message>
+    <message>
+        <source>%1 点移动平均</source>
+        <translation>%1-sample moving average</translation>
+    </message>
+    <message>
+        <source>%1 路数据流</source>
+        <translation>%1 data flows</translation>
+    </message>
+    <message>
+        <source>姿态输入</source>
+        <translation>Attitude input</translation>
+    </message>
+    <message>
+        <source>欧拉角（度）</source>
+        <translation>Euler angles (degrees)</translation>
+    </message>
+    <message>
+        <source>欧拉角（弧度）</source>
+        <translation>Euler angles (radians)</translation>
+    </message>
+    <message>
+        <source>四元数（X、Y、Z、W）</source>
+        <translation>Quaternion (X, Y, Z, W)</translation>
+    </message>
+    <message>
+        <source>请选择 FireWater、JustFloat 或逐飞协议查看图像</source>
+        <translation>Select FireWater, JustFloat, or SeekFree to view images</translation>
+    </message>
+    <message>
+        <source>等待图像 ID %1</source>
+        <translation>Waiting for image ID %1</translation>
+    </message>
+    <message>
+        <source>VOFA+ 图像 ID</source>
+        <translation>VOFA+ image ID</translation>
+    </message>
+    <message>
+        <source>图像</source>
+        <translation>Image</translation>
+    </message>
+    <message>
+        <source>当前使用逐飞参数。点齿轮可切换发送格式。</source>
+        <translation>Using SeekFree parameters. Use the gear button to change the send format.</translation>
+    </message>
+    <message>
+        <source>点齿轮填写调参模板</source>
+        <translation>Use the gear button to configure a command template</translation>
+    </message>
+    <message>
+        <source>文本模板</source>
+        <translation>Text template</translation>
+    </message>
+    <message>
+        <source>HEX 模板</source>
+        <translation>HEX template</translation>
+    </message>
+    <message>
+        <source>命令模板</source>
+        <translation>Command template</translation>
+    </message>
+    <message>
+        <source>发送格式</source>
+        <translation>Send format</translation>
+    </message>
+    <message>
+        <source>画布调参</source>
+        <translation>Canvas parameter</translation>
+    </message>
+    <message>
+        <source>文本模板需包含有效的数值占位符，例如 %f、%.2f 或 %d。</source>
+        <translation>Include a valid value placeholder such as %f, %.2f, or %d.</translation>
+    </message>
+    <message>
+        <source>HEX 模板需包含 %% 数值占位符。</source>
+        <translation>Include %% as a value placeholder in the HEX template.</translation>
+    </message>
+    <message>
+        <source>用 %f、%.2f 或 %d 填入数值，行尾可选 LF 或 CRLF。</source>
+        <translation>Use %f, %.2f, or %d for the value. Select a line ending such as LF or CRLF.</translation>
+    </message>
+    <message>
+        <source>%% 会替换成 4 字节的小端 Float32 数值。</source>
+        <translation>%% is replaced with a little-endian, four-byte Float32 value.</translation>
+    </message>
+    <message>
+        <source>开关</source>
+        <translation>Switch</translation>
+    </message>
+    <message>
+        <source>开</source>
+        <translation>On</translation>
+    </message>
+    <message>
+        <source>关</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <source>开启值</source>
+        <translation>On value</translation>
+    </message>
+    <message>
+        <source>关闭值</source>
+        <translation>Off value</translation>
+    </message>
+    <message>
+        <source>自动发送</source>
+        <translation>Auto send</translation>
+    </message>
+    <message>
+        <source>数值调节</source>
+        <translation>Parameter control</translation>
+    </message>
+    <message>
+        <source>待发送值</source>
+        <translation>Value to send</translation>
+    </message>
+    <message>
+        <source>参数 %1</source>
+        <translation>Parameter %1</translation>
+    </message>
+    <message>
+        <source>逐飞参数</source>
+        <translation>SeekFree parameter</translation>
+    </message>
+    <message>
+        <source>参数通道</source>
+        <translation>Parameter channel</translation>
+    </message>
+    <message>
+        <source>发送数值</source>
+        <translation>Value to send</translation>
+    </message>
+    <message>
+        <source>画布</source>
+        <translation>Canvas</translation>
+    </message>
+    <message>
+        <source>切换画布与串口数据</source>
+        <translation>Switch between canvas and serial data</translation>
+    </message>
+    <message>
+        <source>画布数据协议</source>
+        <translation>Canvas data protocol</translation>
+    </message>
+    <message>
+        <source>编辑布局</source>
+        <translation>Edit layout</translation>
+    </message>
+    <message>
+        <source>完成布局</source>
+        <translation>Finish editing</translation>
+    </message>
+    <message>
+        <source>添加控件</source>
+        <translation>Add widget</translation>
+    </message>
+    <message>
+        <source>配置控件</source>
+        <translation>Configure widget</translation>
+    </message>
+    <message>
+        <source>移除控件</source>
+        <translation>Remove widget</translation>
+    </message>
+    <message>
+        <source>点击 + 添加控件。编辑布局时可拖动标题和右下角。</source>
+        <translation>Click + to add a widget. In edit mode, drag its title to move it or the lower-right corner to resize it.</translation>
+    </message>
+    <message>
+        <source>接收原始字节</source>
+        <translation>Receiving raw bytes</translation>
+    </message>
+    <message>
+        <source>等待通道数据</source>
+        <translation>Waiting for channel data</translation>
+    </message>
+    <message>
+        <source>%1 个通道</source>
+        <translation>%1 channels</translation>
+    </message>
+    <message>
+        <source>数值</source>
+        <translation>Value</translation>
+    </message>
+    <message>
+        <source>量程条</source>
+        <translation>Level bar</translation>
+    </message>
+    <message>
+        <source>原始数据</source>
+        <translation>Raw data</translation>
+    </message>
+    <message>
+        <source>发送按钮</source>
+        <translation>Send button</translation>
+    </message>
+    <message>
+        <source>在控件设置中填写发送内容</source>
+        <translation>Set the payload in widget settings</translation>
+    </message>
+    <message>
+        <source>标题</source>
+        <translation>Title</translation>
+    </message>
+    <message>
+        <source>多个通道用逗号分隔</source>
+        <translation>Separate channels with commas</translation>
+    </message>
+    <message>
+        <source>已收到的通道</source>
+        <translation>Detected channels</translation>
+    </message>
+    <message>
+        <source>格式</source>
+        <translation>Format</translation>
+    </message>
+    <message>
+        <source>行尾</source>
+        <translation>Line ending</translation>
+    </message>
+    <message>
+        <source>最大值必须大于最小值。</source>
+        <translation>The maximum must exceed the minimum.</translation>
+    </message>
+    <message>
+        <source>逗号分隔的数值，每行以换行结束，可在数字前加上名称和冒号。</source>
+        <translation>Comma-separated values, each frame ending in a newline. A name and colon are optional.</translation>
+    </message>
+    <message>
+        <source>小端 32 位浮点数组，以 00 00 80 7F 作为帧尾。</source>
+        <translation>Little-endian 32-bit floats terminated by 00 00 80 7F.</translation>
+    </message>
+    <message>
+        <source>波形</source>
+        <translation>Waveform</translation>
+    </message>
+    <message>
+        <source>切换波形与串口数据</source>
+        <translation>Switch between waveform and serial data</translation>
+    </message>
+    <message>
+        <source>调试侧栏</source>
+        <translation>Debug sidebar</translation>
+    </message>
+    <message>
+        <source>展开或收起调试侧栏</source>
+        <translation>Toggle debug sidebar</translation>
+    </message>
+    <message>
+        <source>原始字节</source>
+        <translation>Raw bytes</translation>
+    </message>
+    <message>
+        <source>原始字节（HEX / ASCII）</source>
+        <translation>Raw bytes (HEX / ASCII)</translation>
+    </message>
+    <message>
+        <source>各方向最近 64 KiB</source>
+        <translation>Latest 64 KiB per direction</translation>
+    </message>
+    <message>
+        <source>复制 ASCII</source>
+        <translation>Copy ASCII</translation>
+    </message>
+    <message>
+        <source>快捷发送</source>
+        <translation>Quick send</translation>
+    </message>
+    <message>
+        <source>管理常用包</source>
+        <translation>Manage saved packets</translation>
+    </message>
+    <message>
+        <source>弹出窗口</source>
+        <translation>Pop out window</translation>
+    </message>
+    <message>
+        <source>返回主界面</source>
+        <translation>Return to main window</translation>
+    </message>
+    <message>
+        <source>逐飞工具已弹出，关闭独立窗口可回到主界面。</source>
+        <translation>SeekFree tools are in a separate window. Close it to return to the main window.</translation>
+    </message>
+    <message>
+        <source>网络错误</source>
+        <translation>Network error</translation>
+    </message>
+    <message>
+        <source>网络连接已断开</source>
+        <translation>Network connection closed</translation>
+    </message>
+    <message>
+        <source>连接被拒绝：%1。请检查 IP、端口，并确认对端已启动 TCP Server。</source>
+        <translation>Connection refused: %1. Check the IP address and port, and make sure the peer is running a TCP server.</translation>
+    </message>
+    <message>
         <source>自动样例随配置更新；粘贴 HEX 后保留，清空可恢复自动生成</source>
         <translation>Generated samples follow configuration changes. Pasted HEX is preserved; clear it to resume generation.</translation>
     </message>
@@ -3286,6 +3642,322 @@ Installation log: %2</translation>
     <message>
         <source>由帧协议模板定义数据字段，按设备地址区分曲线。</source>
         <translation>Use fields defined in the frame protocol template, with separate curves for each device address.</translation>
+    </message>
+    <message>
+        <source>8 通道 float32 参数下发，通道编号与固件 parameter[0..7] 对应。</source>
+        <translation>Send eight float32 parameters, mapped to firmware parameter[0..7].</translation>
+    </message>
+    <message>
+        <source>TCP 客户端填写远端地址；TCP 服务端填写本地监听地址。UDP 使用数字 IP 地址。</source>
+        <translation>Enter the remote host for a TCP client or the local bind address for a TCP server. UDP requires numeric IP addresses.</translation>
+    </message>
+    <message>
+        <source>UDP 本地地址</source>
+        <translation>UDP bind address</translation>
+    </message>
+    <message>
+        <source>UDP 本地端口</source>
+        <translation>UDP local port</translation>
+    </message>
+    <message>
+        <source>上一帧</source>
+        <translation>Previous frame</translation>
+    </message>
+    <message>
+        <source>下一帧</source>
+        <translation>Next frame</translation>
+    </message>
+    <message>
+        <source>二值化</source>
+        <translation>Threshold</translation>
+    </message>
+    <message>
+        <source>保存图片</source>
+        <translation>Save image</translation>
+    </message>
+    <message>
+        <source>保存数据</source>
+        <translation>Save data</translation>
+    </message>
+    <message>
+        <source>保存波形</source>
+        <translation>Save waveform</translation>
+    </message>
+    <message>
+        <source>保存波形图片</source>
+        <translation>Save chart image</translation>
+    </message>
+    <message>
+        <source>全部客户端</source>
+        <translation>All clients</translation>
+    </message>
+    <message>
+        <source>加载数据</source>
+        <translation>Load data</translation>
+    </message>
+    <message>
+        <source>加载波形</source>
+        <translation>Load waveform</translation>
+    </message>
+    <message>
+        <source>协议已切换，等待新数据</source>
+        <translation>Protocol changed; waiting for new data</translation>
+    </message>
+    <message>
+        <source>参数名称</source>
+        <translation>Parameter name</translation>
+    </message>
+    <message>
+        <source>参数调试</source>
+        <translation>Parameters</translation>
+    </message>
+    <message>
+        <source>发送内容过长</source>
+        <translation>Payload is too long</translation>
+    </message>
+    <message>
+        <source>固定 X 轴</source>
+        <translation>Lock X axis</translation>
+    </message>
+    <message>
+        <source>固定 Y 轴</source>
+        <translation>Lock Y axis</translation>
+    </message>
+    <message>
+        <source>图像录制失败</source>
+        <translation>Image recording failed</translation>
+    </message>
+    <message>
+        <source>图片无效或超过 4 百万像素</source>
+        <translation>Invalid image or more than 4 million pixels</translation>
+    </message>
+    <message>
+        <source>图片查看</source>
+        <translation>Picture</translation>
+    </message>
+    <message>
+        <source>地址 / 主机名</source>
+        <translation>Address / hostname</translation>
+    </message>
+    <message>
+        <source>实时图像</source>
+        <translation>Live image</translation>
+    </message>
+    <message>
+        <source>客户端</source>
+        <translation>Client</translation>
+    </message>
+    <message>
+        <source>帧</source>
+        <translation>frames</translation>
+    </message>
+    <message>
+        <source>录制</source>
+        <translation>Record</translation>
+    </message>
+    <message>
+        <source>录制图像</source>
+        <translation>Record images</translation>
+    </message>
+    <message>
+        <source>录制文件包含无效图像</source>
+        <translation>Recording contains an invalid image</translation>
+    </message>
+    <message>
+        <source>录制文件损坏</source>
+        <translation>Recording is damaged</translation>
+    </message>
+    <message>
+        <source>录制文件格式无效</source>
+        <translation>Invalid recording format</translation>
+    </message>
+    <message>
+        <source>录制文件没有图像</source>
+        <translation>Recording contains no images</translation>
+    </message>
+    <message>
+        <source>快捷键</source>
+        <translation>Shortcut</translation>
+    </message>
+    <message>
+        <source>恢复默认配置</source>
+        <translation>Restore defaults</translation>
+    </message>
+    <message>
+        <source>手柄窗口激活时快捷键生效；每次按下发送一次，自动追加 CRLF。</source>
+        <translation>Shortcuts work while the controller tab is active. Each press sends once, with CRLF appended.</translation>
+    </message>
+    <message>
+        <source>打开图片</source>
+        <translation>Open image</translation>
+    </message>
+    <message>
+        <source>打开录制</source>
+        <translation>Open recording</translation>
+    </message>
+    <message>
+        <source>按键</source>
+        <translation>Button</translation>
+    </message>
+    <message>
+        <source>摄像头图传</source>
+        <translation>Camera</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Play</translation>
+    </message>
+    <message>
+        <source>旋转</source>
+        <translation>Rotate</translation>
+    </message>
+    <message>
+        <source>无法保存图片</source>
+        <translation>Cannot save image</translation>
+    </message>
+    <message>
+        <source>显示</source>
+        <translation>Show</translation>
+    </message>
+    <message>
+        <source>显示全部</source>
+        <translation>Show all</translation>
+    </message>
+    <message>
+        <source>显示边线</source>
+        <translation>Overlays</translation>
+    </message>
+    <message>
+        <source>最大值</source>
+        <translation>Maximum</translation>
+    </message>
+    <message>
+        <source>最小值</source>
+        <translation>Minimum</translation>
+    </message>
+    <message>
+        <source>最新值</source>
+        <translation>Latest value</translation>
+    </message>
+    <message>
+        <source>未连接：先在工作台连接串口或网络</source>
+        <translation>Disconnected: connect a serial port or network in the workbench first</translation>
+    </message>
+    <message>
+        <source>步进</source>
+        <translation>Step</translation>
+    </message>
+    <message>
+        <source>波形文件格式无效</source>
+        <translation>Invalid waveform format</translation>
+    </message>
+    <message>
+        <source>波形文件过大</source>
+        <translation>Waveform file is too large</translation>
+    </message>
+    <message>
+        <source>等待摄像头图像</source>
+        <translation>Waiting for camera images</translation>
+    </message>
+    <message>
+        <source>网络连接</source>
+        <translation>Network</translation>
+    </message>
+    <message>
+        <source>置顶</source>
+        <translation>Always on top</translation>
+    </message>
+    <message>
+        <source>自动跟随</source>
+        <translation>Follow latest</translation>
+    </message>
+    <message>
+        <source>自适应 / 原始大小</source>
+        <translation>Fit / actual size</translation>
+    </message>
+    <message>
+        <source>虚拟手柄</source>
+        <translation>Controller</translation>
+    </message>
+    <message>
+        <source>虚拟示波器</source>
+        <translation>Oscilloscope</translation>
+    </message>
+    <message>
+        <source>视频回放</source>
+        <translation>Playback</translation>
+    </message>
+    <message>
+        <source>视频帧不可用</source>
+        <translation>Video frame is unavailable</translation>
+    </message>
+    <message>
+        <source>请先连接串口或网络</source>
+        <translation>Connect a serial port or network first</translation>
+    </message>
+    <message>
+        <source>调参需要选择 SeekFree V1 或 V2 协议</source>
+        <translation>Select SeekFree V1 or V2 to send parameters</translation>
+    </message>
+    <message>
+        <source>调整后立即发送</source>
+        <translation>Send on value change</translation>
+    </message>
+    <message>
+        <source>连接失败</source>
+        <translation>Connection failed</translation>
+    </message>
+    <message>
+        <source>连接方式</source>
+        <translation>Transport</translation>
+    </message>
+    <message>
+        <source>逐飞工具</source>
+        <translation>SeekFree tools</translation>
+    </message>
+    <message>
+        <source>逐飞手柄</source>
+        <translation>SeekFree controller</translation>
+    </message>
+    <message>
+        <source>逐飞调参</source>
+        <translation>SeekFree parameters</translation>
+    </message>
+    <message>
+        <source>通道名称</source>
+        <translation>Channel name</translation>
+    </message>
+    <message>
+        <source>重置接收</source>
+        <translation>Reset stream</translation>
+    </message>
+    <message>
+        <source>取消连接</source>
+        <translation>Cancel connection</translation>
+    </message>
+    <message>
+        <source>X 轴起点</source>
+        <translation>X origin</translation>
+    </message>
+    <message>
+        <source>X 轴跨度</source>
+        <translation>X span</translation>
+    </message>
+    <message>
+        <source>Y 轴起点</source>
+        <translation>Y origin</translation>
+    </message>
+    <message>
+        <source>Y 轴跨度</source>
+        <translation>Y span</translation>
+    </message>
+    <message>
+        <source>弹出面板</source>
+        <translation>Pop out panel</translation>
+    </message>
+    <message>
+        <source>此面板已弹出，关闭独立窗口可还原。</source>
+        <translation>This panel is in a separate window. Close it to restore the tab.</translation>
     </message>
 </context>
 <context>

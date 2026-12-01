@@ -53,6 +53,7 @@ class ProtocolWindowsTest : public QObject
         QFETCH(bool, scrolled);
 
         WorkbenchPage page(nullptr, false, false);
+        page.m_sidebarToggle->setChecked(true);
         page.resize(1120, 840);
         page.show();
         QVERIFY(page.m_sidePanel && page.m_sideScroll);

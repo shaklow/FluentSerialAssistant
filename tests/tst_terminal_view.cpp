@@ -1,5 +1,6 @@
 #include "app/core/app_i18n.h"
 #include "app/core/app_settings.h"
+#include "app/serial/virtual_serial_pair.h"
 #include "app/view/workbench_page.h"
 
 #include <FluentQtWidgets/FluentQtWidgets.h>
@@ -7,6 +8,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
+#include <QtGui/QClipboard>
 #include <QtGui/QHelpEvent>
 #include <QtGui/QKeySequence>
 #include <QtGui/QTextBlock>
@@ -107,6 +109,122 @@ class TerminalViewTest : public QObject
         FluentQt::ThemeManager::instance()->setTheme(FluentQt::Theme::Light);
     }
 
+    void rawBytesFollowSerialTrafficAndRespectPause()
+    {
+        auto *pair = VirtualSerialPair::instance();
+        const bool wasEnabled = pair->isEnabled();
+        pair->setEnabled(true);
+        const auto restorePair = qScopeGuard([pair, wasEnabled]() { pair->setEnabled(wasEnabled); });
+        WorkbenchPage page(nullptr, false, false);
+        SerialController peer;
+        SerialPortConfig config;
+        config.portName = VirtualSerialPair::portBName();
+        QVERIFY(peer.openPort(config));
+        config.portName = VirtualSerialPair::portAName();
+        QString error;
+        QVERIFY2(page.controlConnect(config, &error), qPrintable(error));
+
+        page.resize(800, 680);
+        page.show();
+        auto *toggle = page.findChild<QAbstractButton *>(QStringLiteral("rawDataToggle"));
+        auto *table = page.findChild<QTableView *>(QStringLiteral("rawByteTable"));
+        auto *direction = page.findChild<FluentQt::SegmentedWidget *>(QStringLiteral("rawDataDirection"));
+        QVERIFY(toggle && table && direction);
+        toggle->click();
+        QVERIFY(table->isVisible());
+        QVERIFY(peer.writeData(QByteArray::fromHex("4100FF7A")));
+        const auto cell = [table](int row, int column) { return table->model()->index(row, column).data().toString(); };
+        QTRY_COMPARE(cell(0, 1), QStringLiteral("41 00 FF 7A"));
+        QCOMPARE(cell(0, 0), QStringLiteral("00000000"));
+        QCOMPARE(cell(0, 2), QStringLiteral("A..z"));
+        table->selectRow(0);
+        page.findChild<QAbstractButton *>(QStringLiteral("rawDataCopyHex"))->click();
+        QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("41 00 FF 7A"));
+
+        page.m_pauseCheck->setChecked(true);
+        QVERIFY(peer.writeData(QByteArray("B")));
+        QTest::qWait(150);
+        QCOMPARE(cell(0, 1), QStringLiteral("41 00 FF 7A"));
+        page.m_pauseCheck->setChecked(false);
+        QTRY_COMPARE(cell(0, 1), QStringLiteral("41 00 FF 7A 42"));
+
+        QVERIFY(page.controlSendBytes(QByteArray("OK"), QString(), &error));
+        direction->setCurrentItem(QStringLiteral("tx"));
+        QCOMPARE(cell(0, 1), QStringLiteral("4F 4B"));
+        direction->setCurrentItem(QStringLiteral("rx"));
+        page.handleReceivedData(QByteArray(65536, 'X'));
+        QTRY_COMPARE(cell(0, 0), QStringLiteral("00000010"));
+        QCOMPARE(table->model()->rowCount(), 4096);
+        QCOMPARE(cell(0, 2), QString(16, QLatin1Char('X')));
+        page.clearTerminal();
+        QCOMPARE(table->model()->rowCount(), 0);
+        QCOMPARE(page.controlRecords(1, QStringLiteral("tx")).first().bytes, QByteArray("OK"));
+
+        const auto preview = qEnvironmentVariable("FSA_TERMINAL_PREVIEW");
+        if (!preview.isEmpty()) {
+            for (auto *bar : page.findChildren<FluentQt::InfoBar *>())
+                bar->hide();
+            for (int i = 0; i < 20; ++i)
+                page.handleReceivedData(QByteArray::fromHex("AA550810") + QByteArray("RT1064") +
+                                        QByteArray::fromHex("000D0A"));
+            QTest::qWait(160);
+            QVERIFY(page.grab().save(preview + QStringLiteral("-raw.png")));
+            toggle->click();
+            QVERIFY(page.grab().save(preview + QStringLiteral("-terminal.png")));
+            page.m_sidebarToggle->setChecked(true);
+            QTest::qWait(120);
+            QVERIFY(page.grab().save(preview + QStringLiteral("-sidebar.png")));
+        }
+    }
+
+    void quickSendUsesSavedPacketWithoutChangingDraft()
+    {
+        auto *pair = VirtualSerialPair::instance();
+        const bool wasEnabled = pair->isEnabled();
+        pair->setEnabled(true);
+        const auto restorePair = qScopeGuard([pair, wasEnabled]() { pair->setEnabled(wasEnabled); });
+        WorkbenchPage page(nullptr, false, false);
+        SerialController peer;
+        SerialPortConfig config;
+        config.portName = VirtualSerialPair::portBName();
+        QVERIFY(peer.openPort(config));
+        config.portName = VirtualSerialPair::portAName();
+        QString error;
+        QVERIFY2(page.controlConnect(config, &error), qPrintable(error));
+        WorkbenchPage::SendPacket saved;
+        saved.name = QStringLiteral("probe");
+        saved.mode = QStringLiteral("hex");
+        saved.lineEnding = QStringLiteral("crlf");
+        saved.payload = QStringLiteral("AA 00");
+        page.m_sendPackets.append(saved);
+        saved.name = QStringLiteral("disabled");
+        saved.enabled = false;
+        page.m_sendPackets.append(saved);
+        page.m_sendEdit->setPlainText(QStringLiteral("draft"));
+        page.resize(900, 700);
+        page.show();
+        QSignalSpy received(&peer, &SerialController::dataReceived);
+        auto *quickSend = page.findChild<QAbstractButton *>(QStringLiteral("terminalQuickSend"));
+        QVERIFY(quickSend);
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+        const auto bounds = [&page](QWidget *widget) { return QRect(widget->mapTo(&page, QPoint()), widget->size()); };
+        QVERIFY(bounds(page.m_lineEndingCombo).right() < bounds(quickSend).left());
+        QVERIFY(bounds(page.m_baudCombo).right() < bounds(page.m_connectButton).left());
+        QVERIFY(page.rect().contains(bounds(page.m_sendButton)));
+        quickSend->click();
+        auto *menu = quickSend->findChild<FluentQt::RoundMenu *>(QStringLiteral("terminalQuickSendMenu"));
+        QVERIFY(menu);
+        const auto actions = menu->menuActions();
+        QCOMPARE(actions.first()->text(), QStringLiteral("probe"));
+        QVERIFY(std::none_of(actions.cbegin(), actions.cend(),
+                             [](const auto *action) { return action->text() == QLatin1String("disabled"); }));
+        actions.first()->trigger();
+        QTRY_COMPARE(received.size(), 1);
+        QCOMPARE(received.first().first().toByteArray(), QByteArray::fromHex("AA000D0A"));
+        QCOMPARE(page.m_sendEdit->toPlainText(), QStringLiteral("draft"));
+        menu->close();
+    }
+
     void terminalHeaderKeepsActionsVisibleAndRestoresStatistics_data()
     {
         QTest::addColumn<QString>("locale");
@@ -133,8 +251,7 @@ class TerminalViewTest : public QObject
         QVERIFY(actions);
         QVERIFY(!page.m_terminalStatsLabels.isEmpty());
         QVERIFY(!page.m_terminalStatsGroups.isEmpty());
-        const QString totalText =
-            locale == QStringLiteral("en_US") ? QStringLiteral("Total") : QStringLiteral("累计");
+        const QString totalText = locale == QStringLiteral("en_US") ? QStringLiteral("Total") : QStringLiteral("累计");
         QVERIFY(std::any_of(page.m_terminalStatsLabels.cbegin(), page.m_terminalStatsLabels.cend(),
                             [&totalText](const auto *label) { return label->text() == totalText; }));
         const auto buttons = actions->findChildren<FluentQt::ToolButton *>(QString(), Qt::FindDirectChildrenOnly);

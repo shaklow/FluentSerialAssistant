@@ -90,6 +90,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
     }
     if (m_workbenchPage) {
         m_workbenchPage->saveSettings();
+        m_workbenchPage->dockFloatingSessions();
     }
     MSFluentWindow::closeEvent(event);
 }

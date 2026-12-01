@@ -84,6 +84,16 @@ target_include_directories(FluentSerialControlClient PUBLIC src)
 target_link_libraries(FluentSerialControlClient PUBLIC Qt6::Core Qt6::Network)
 
 add_executable(FluentSerialAssistant
+    src/app/core/seekfree_protocol.cpp
+    src/app/core/seekfree_protocol.h
+    src/app/core/vofa_image.cpp
+    src/app/control/session_telemetry.cpp
+    src/app/core/vofa_image.h
+    src/app/serial/network_transport.cpp
+    src/app/serial/network_transport.h
+    src/app/view/seekfree_window.cpp
+    src/app/view/seekfree_window.h
+    src/app/view/workbench/workbench_page_seekfree.cpp
     src/app/control/control_protocol.h
     src/app/control/local_control_server.cpp
     src/app/control/local_control_server.h
@@ -131,6 +141,12 @@ add_executable(FluentSerialAssistant
     src/app/view/data_table_model.h
     src/app/view/data_table_window.cpp
     src/app/view/data_table_window.h
+    src/app/view/raw_data_view.cpp
+    src/app/view/raw_data_view.h
+    src/app/view/control_canvas.cpp
+    src/app/view/control_canvas.h
+    src/app/view/canvas_card.cpp
+    src/app/view/canvas_card.h
     src/app/view/main_window.cpp
     src/app/view/main_window.h
     src/app/view/plot_parser_dialog.cpp
@@ -237,11 +253,15 @@ if(BUILD_TESTING)
     target_link_libraries(FluentSerialTestSupport PUBLIC ${workbench_test_libraries})
     foreach(test_name IN ITEMS data_table_model frame_codecs plot_value_parser control_service workbench_data_table workbench_quick_plot workbench_reliability protocol_windows protocol_analysis terminal_view terminal_colors
                                auto_reply virtual_serial_pair virtual_serial_workbench update_downloader update_installer
-                               update_ui update_manager main_window)
+                               update_ui update_manager main_window seekfree_protocol seekfree_tools network_transport)
         add_executable(tst_${test_name} tests/tst_${test_name}.cpp)
         target_link_libraries(tst_${test_name} PRIVATE FluentSerialTestSupport Qt6::Test)
         add_test(NAME ${test_name} COMMAND tst_${test_name})
         set_tests_properties(${test_name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+    endforeach()
+    foreach(test_name IN ITEMS seekfree_protocol seekfree_tools workbench_quick_plot)
+        target_compile_definitions(tst_${test_name} PRIVATE
+            FSA_SEEKFREE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/seekfree_frames.json")
     endforeach()
     if(APPLE AND Qt6_VERSION VERSION_EQUAL "6.12.0")
         add_executable(tst_macos_accessibility
@@ -351,6 +371,7 @@ if(APPLE)
     set(FLUENT_SERIAL_ASSISTANT_MACOS_QT_PLUGINS
         Qt6::QCocoaIntegrationPlugin
         Qt6::QICOPlugin
+        Qt6::QJpegPlugin
         Qt6::QSvgPlugin
         Qt6::QSvgIconPlugin
     )

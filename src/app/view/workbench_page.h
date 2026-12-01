@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include "app/control/session_control.h"
 #include "app/core/checksum_utils.h"
 #include "app/core/modbus_utils.h"
@@ -21,6 +23,9 @@
 #include <QtGui/QColor>
 
 class QEvent;
+class QDialog;
+class QHBoxLayout;
+class QStackedWidget;
 class QHideEvent;
 class QTextCharFormat;
 class QTextCursor;
@@ -33,6 +38,9 @@ class QuickPlotWindow;
 class ProtocolTemplateWindow;
 class ProtocolPayloadEditor;
 class ProtocolAnalysisWindow;
+class SeekFreeWindow;
+class RawDataView;
+class ControlCanvas;
 
 class WorkbenchPage : public AppPage, public AppControl::SessionControl
 {
@@ -45,6 +53,7 @@ class WorkbenchPage : public AppPage, public AppControl::SessionControl
     friend class TerminalViewTest;
     friend class TerminalColorsTest;
     friend class WorkbenchReliabilityTest;
+    friend class WorkbenchSessionsPage;
 
   public:
     explicit WorkbenchPage(QWidget *parent = nullptr, bool restoreSavedSession = true, bool allowAutoOpen = true);
@@ -61,14 +70,18 @@ class WorkbenchPage : public AppPage, public AppControl::SessionControl
     QList<AppControl::ProtocolSnapshot> controlProtocols() const override;
     bool controlSelectProtocol(const QString &name, bool enabled, QString *error) override;
     bool controlShowPlot(const AppPlot::ParserConfig &config, bool clear, QString *error) override;
+    AppControl::SessionTelemetry &controlTelemetry() override;
 
   public slots:
+    void showSeekFreeWindow();
     void setTerminalFontFamily(const QString &family);
     void setTerminalRecordLimit(int count);
     void reloadTerminalColors();
 
   signals:
     void settingsRequested();
+    void canvasSourceBytes(const QByteArray &bytes);
+    void canvasSourceReset();
 
   private:
     friend class AutoReplyTest;
@@ -78,7 +91,8 @@ class WorkbenchPage : public AppPage, public AppControl::SessionControl
     void hideEvent(QHideEvent *event) override;
 
     QWidget *createWorkbench();
-    QWidget *createConnectionSection();
+    QWidget *createWorkspace();
+    QWidget *createConnectionSection(QHBoxLayout *toolbar);
     QWidget *createReceiveSettingsSection();
     QWidget *createProtocolTemplateSection();
     QWidget *createSendSettingsSection();
@@ -313,6 +327,7 @@ class WorkbenchPage : public AppPage, public AppControl::SessionControl
                       const QString &sourceLabel = QString(), bool receivedAsStream = false);
     void trimRecords();
     void clearTerminal();
+    void setTerminalDisplay(QWidget *display);
     void renderTerminal(bool navigateToMatch = false);
     void trimTerminalDocument();
     void insertTextWithSearchHighlights(QTextCursor &cursor, const QString &line, int start, int length,
@@ -406,9 +421,15 @@ class WorkbenchPage : public AppPage, public AppControl::SessionControl
     QByteArray serializeLogRecord(const SessionRecord &record, ExportFormat format) const;
     void updateAutoLogStatus();
     void showQuickPlotWindow();
+    void selectQuickPlot(QuickPlotWindow *plot);
+    void closeQuickPlot(int index);
+    void showNetworkConnectionDialog();
+    void toggleSeekFreePopout();
     QuickPlotWindow *createQuickPlotWindow(const AppPlot::ParserConfig &config,
                                            const AppProtocol::ProtocolTemplate *protocolTemplate = nullptr);
     void appendQuickPlotRecord(const SessionRecord &record);
+    void appendTelemetryBytes(const QByteArray &bytes);
+    void showControlCanvas();
     void showDataTableWindow();
     void refreshDataTableWindow();
     void flushDataTableWindow();
@@ -491,6 +512,7 @@ class WorkbenchPage : public AppPage, public AppControl::SessionControl
     qint64 m_autoLogCurrentSize = 0;
     bool m_countersDirty = false;
     bool m_manualDisconnect = false;
+    bool m_reconnectEligible = false;
     bool m_macroRunning = false;
     bool m_macroStepsReloadPending = false;
     bool m_macroWaitingForResponse = false;
@@ -499,6 +521,16 @@ class WorkbenchPage : public AppPage, public AppControl::SessionControl
 
     FluentQt::ScrollArea *m_sideScroll = nullptr;
     QWidget *m_sidePanel = nullptr;
+    FluentQt::ToggleToolButton *m_sidebarToggle = nullptr;
+    QStackedWidget *m_terminalDisplay = nullptr;
+    RawDataView *m_rawDataView = nullptr;
+    ControlCanvas *m_canvas = nullptr;
+    QHash<QString, QString> m_canvasSources;
+    std::unique_ptr<AppControl::SessionTelemetry> m_controlTelemetry;
+    FluentQt::ToggleToolButton *m_rawDataButton = nullptr;
+    FluentQt::ToggleToolButton *m_plotButton = nullptr;
+    FluentQt::ToggleToolButton *m_canvasButton = nullptr;
+    FluentQt::TabWidget *m_plotTabs = nullptr;
     FluentQt::ComboBox *m_portCombo = nullptr;
     FluentQt::EditableComboBox *m_baudCombo = nullptr;
     FluentQt::ComboBox *m_dataBitsCombo = nullptr;
@@ -559,8 +591,7 @@ class WorkbenchPage : public AppPage, public AppControl::SessionControl
     FluentQt::TextBrowser *m_terminalView = nullptr;
     DataTableWindow *m_dataTableWindow = nullptr;
     QuickPlotWindow *m_quickPlotWindow = nullptr;
-    // The window opened through the control interface. Control requests reuse
-    // only this one so they never reconfigure a window the user set up.
+    // Control requests reuse their own plot tab.
     QPointer<QuickPlotWindow> m_controlPlotWindow;
     QList<QuickPlotWindow *> m_quickPlotWindows;
     int m_nextPlotWindowNumber = 1;
@@ -678,4 +709,10 @@ class WorkbenchPage : public AppPage, public AppControl::SessionControl
     FluentQt::StrongBodyLabel *m_rxRateLabel = nullptr;
     FluentQt::StrongBodyLabel *m_txRateLabel = nullptr;
     QString m_scriptFilePath;
+    QPointer<SeekFreeWindow> m_seekfreeWindow;
+    QPointer<QDialog> m_seekfreePopout;
+    QStackedWidget *m_workspaceStack = nullptr;
+    FluentQt::SegmentedWidget *m_workspaceSwitch = nullptr;
+    QVBoxLayout *m_seekfreeLayout = nullptr;
+    QWidget *m_seekfreePlaceholder = nullptr;
 };

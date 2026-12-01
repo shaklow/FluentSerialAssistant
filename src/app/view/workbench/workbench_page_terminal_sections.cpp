@@ -1,11 +1,14 @@
 #include "app/view/workbench/workbench_page_internal.h"
 
 #include "app/core/app_i18n.h"
+#include "app/view/control_canvas.h"
 #include "app/view/muted_text.h"
+#include "app/view/raw_data_view.h"
 
 #include <QtGui/QFontDatabase>
 #include <QtGui/QPainter>
 #include <QtGui/QShortcut>
+#include <QtWidgets/QStackedWidget>
 
 using namespace FluentQt;
 using namespace WorkbenchPagePrivate;
@@ -127,10 +130,25 @@ QWidget *WorkbenchPage::createTerminalSection()
     auto *searchButton = new TransparentToolButton(icon(FluentIcon::Search), section);
     searchButton->setObjectName(QStringLiteral("terminalSearchButton"));
     AppUi::setFluentToolTip(searchButton, AppI18n::text("搜索"));
-    auto *plotButton = new TransparentToolButton(icon(FluentIcon::PieSingle), section);
-    AppUi::setFluentToolTip(plotButton, AppI18n::text("快速绘图"));
+    m_plotButton = new TransparentToggleToolButton(icon(FluentIcon::PieSingle), section);
+    m_plotButton->setObjectName(QStringLiteral("terminalPlotToggle"));
+    m_plotButton->setAccessibleName(AppI18n::text("波形"));
+    AppUi::setFluentToolTip(m_plotButton, AppI18n::text("切换波形与串口数据"));
+    m_canvasButton = new TransparentToggleToolButton(icon(FluentIcon::Layout), section);
+    m_canvasButton->setObjectName(QStringLiteral("terminalCanvasToggle"));
+    m_canvasButton->setAccessibleName(AppI18n::text("画布"));
+    AppUi::setFluentToolTip(m_canvasButton, AppI18n::text("切换画布与串口数据"));
     auto *dataTableButton = new TransparentToolButton(icon(FluentIcon::View), section);
     AppUi::setFluentToolTip(dataTableButton, AppI18n::text("数据表格"));
+    m_rawDataButton = new TransparentToggleToolButton(icon(FluentIcon::Tiles), section);
+    m_rawDataButton->setObjectName(QStringLiteral("rawDataToggle"));
+    m_rawDataButton->setAccessibleName(AppI18n::text("原始字节"));
+    AppUi::setFluentToolTip(m_rawDataButton, AppI18n::text("原始字节（HEX / ASCII）"));
+    auto *pauseButton = new TransparentToggleToolButton(icon(FluentIcon::Pause), section);
+    pauseButton->setAccessibleName(AppI18n::text("暂停显示"));
+    AppUi::setFluentToolTip(pauseButton, AppI18n::text("暂停显示"));
+    connect(pauseButton, &ToolButton::toggled, m_pauseCheck, &QCheckBox::setChecked);
+    connect(m_pauseCheck, &CheckBox::toggled, pauseButton, &QToolButton::setChecked);
     auto *themeButton = new TransparentToolButton(icon(FluentIcon::Constract), section);
     AppUi::setFluentToolTip(themeButton, AppI18n::text("切换主题"));
     auto *languageButton = new TransparentToolButton(icon(FluentIcon::Language), section);
@@ -139,8 +157,12 @@ QWidget *WorkbenchPage::createTerminalSection()
     AppUi::installFluentToolTip(m_receiveModeButton);
     auto *settingsButton = new TransparentToolButton(icon(FluentIcon::Setting), section);
     AppUi::setFluentToolTip(settingsButton, AppI18n::text("设置"));
-    for (ToolButton *button : {clearButton, searchButton, plotButton, dataTableButton, themeButton, languageButton,
-                               m_receiveModeButton, settingsButton}) {
+    const QList<ToolButton *> headerButtons{searchButton, m_plotButton, m_canvasButton, dataTableButton,
+                                           m_rawDataButton, pauseButton, themeButton, languageButton,
+                                           m_receiveModeButton, settingsButton};
+    auto allButtons = headerButtons;
+    allButtons.prepend(clearButton);
+    for (ToolButton *button : allButtons) {
         button->setProperty("terminalHeaderAction", true);
         button->setFixedSize(CompactControlHeight, CompactControlHeight);
         button->setIconSize(QSize(16, 16));
@@ -149,20 +171,47 @@ QWidget *WorkbenchPage::createTerminalSection()
                            "min-height: 32px; max-height: 32px; padding: 0px; }");
         FluentStyleSheet::setCustomStyleSheet(button, buttonStyle, buttonStyle);
     }
-    for (ToolButton *button : {searchButton, plotButton, dataTableButton, themeButton, languageButton,
-                               m_receiveModeButton, settingsButton}) {
+    for (ToolButton *button : headerButtons) {
         actionLayout->addWidget(button);
     }
 
-    m_terminalView = new TextBrowser(section);
+    m_terminalDisplay = new QStackedWidget(section);
+    m_terminalView = new TextBrowser(m_terminalDisplay);
     m_terminalView->setReadOnly(true);
     m_terminalView->setLineWrapMode(QTextEdit::WidgetWidth);
     m_terminalView->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     m_terminalView->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_terminalView->document()->setMaximumBlockCount(maxRecordCount());
-    m_terminalView->setMinimumHeight(420);
+    m_terminalView->setMinimumHeight(220);
     applyTerminalFont();
-    root->addWidget(m_terminalView, 1);
+    m_terminalDisplay->addWidget(m_terminalView);
+    m_rawDataView = new RawDataView(m_terminalDisplay);
+    m_rawDataView->setAutoScroll(m_autoScrollCheck->isChecked());
+    m_terminalDisplay->addWidget(m_rawDataView);
+    root->addWidget(m_terminalDisplay, 1);
+    connect(m_rawDataButton, &ToolButton::clicked, this, [this](bool checked) {
+        setTerminalDisplay(checked ? static_cast<QWidget *>(m_rawDataView) : m_terminalView);
+    });
+    connect(m_plotButton, &ToolButton::clicked, this, [this](bool checked) {
+        if (!checked) {
+            setTerminalDisplay(m_terminalView);
+        } else if (m_plotTabs && m_plotTabs->count() > 0) {
+            setTerminalDisplay(m_plotTabs);
+        } else {
+            // Keep the button in sync even if the user cancels the first parser setup.
+            const QSignalBlocker blocker(m_plotButton);
+            m_plotButton->setChecked(false);
+            showQuickPlotWindow();
+        }
+    });
+    connect(m_canvasButton, &ToolButton::clicked, this, [this](bool checked) {
+        if (checked)
+            showControlCanvas();
+        else
+            setTerminalDisplay(m_terminalView);
+    });
+    connect(m_pauseCheck, &CheckBox::toggled, m_rawDataView, &RawDataView::setPaused);
+    connect(m_autoScrollCheck, &CheckBox::toggled, m_rawDataView, &RawDataView::setAutoScroll);
 
     // Keep find controls anchored to the terminal without changing its viewport size.
     auto *searchPanel = new QWidget(m_terminalView->viewport());
@@ -293,7 +342,6 @@ QWidget *WorkbenchPage::createTerminalSection()
     closeSearch->setContext(Qt::WidgetWithChildrenShortcut);
     connect(closeSearch, &QShortcut::activated, this, &WorkbenchPage::hideTerminalSearchBar);
     m_terminalView->installEventFilter(this);
-    connect(plotButton, &TransparentToolButton::clicked, this, &WorkbenchPage::showQuickPlotWindow);
     connect(dataTableButton, &TransparentToolButton::clicked, this, &WorkbenchPage::showDataTableWindow);
     connect(themeButton, &TransparentToolButton::clicked, this, []() {
         const Theme current = ThemeManager::instance()->effectiveTheme();
@@ -423,6 +471,7 @@ void WorkbenchPage::positionTerminalSearchBar()
 
 void WorkbenchPage::showTerminalSearchBar()
 {
+    setTerminalDisplay(m_terminalView);
     positionTerminalSearchBar();
     m_terminalSearchBar->show();
     m_terminalSearchBar->raise();
@@ -455,30 +504,69 @@ QWidget *WorkbenchPage::createSendSection()
 {
     auto *section = new HeaderCardWidget(this);
     hideCardHeader(section);
-    auto *root = cardBody(section, 10);
+    auto *root = cardBody(section, 6);
 
     auto *sendRow = new QHBoxLayout;
-    sendRow->setSpacing(10);
+    sendRow->setSpacing(6);
     m_sendEdit = new PlainTextEdit(section);
     m_sendEdit->setLineWrapMode(QPlainTextEdit::WidgetWidth);
     m_sendEdit->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-    m_sendEdit->setMinimumHeight(112);
+    m_sendEdit->setObjectName(QStringLiteral("terminalSendEditor"));
+    m_sendEdit->setFixedHeight(58);
     m_sendEdit->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_sendEdit->installEventFilter(this);
-    sendRow->addWidget(m_sendEdit, 1);
+    sendRow->addWidget(m_sendEdit, 1, Qt::AlignVCenter);
 
     m_sendModeButton = new PushButton(section);
-    setFixedControlWidth(m_sendModeButton, 72);
-    m_sendModeButton->setMinimumHeight(112);
+    setFixedControlWidth(m_sendModeButton, 56);
+    m_sendModeButton->setFixedHeight(CompactControlHeight);
     m_sendModeButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    sendRow->addWidget(m_sendModeButton);
+    sendRow->addWidget(m_sendModeButton, 0, Qt::AlignVCenter);
+    m_lineEndingCombo->setAccessibleName(AppI18n::text("换行"));
+    AppUi::setFluentToolTip(m_lineEndingCombo, AppI18n::text("换行"));
+    m_lineEndingCombo->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_lineEndingCombo->setFixedWidth(84);
+    sendRow->addWidget(m_lineEndingCombo);
 
-    m_sendButton = new PrimaryPushButton(icon(FluentIcon::Send), QString(), section);
+    auto *packets = new PushButton(AppI18n::text("快捷发送"), section);
+    packets->setObjectName(QStringLiteral("terminalQuickSend"));
+    packets->setFixedHeight(CompactControlHeight);
+    sendRow->addWidget(packets, 0, Qt::AlignVCenter);
+    connect(packets, &PushButton::clicked, this, [this, packets]() {
+        auto *menu = new RoundMenu(packets);
+        menu->setObjectName(QStringLiteral("terminalQuickSendMenu"));
+        for (const auto &packet : std::as_const(m_sendPackets)) {
+            if (!packet.enabled)
+                continue;
+            auto *action = menu->addAction(
+                packet.group.isEmpty() ? packet.name : QStringLiteral("%1 / %2").arg(packet.group, packet.name));
+            action->setEnabled(m_serial.isOpen());
+            connect(action, &QAction::triggered, this, [this, packet]() {
+                if (m_serial.isOpen())
+                    sendPacketPayload(packet);
+            });
+        }
+        if (!menu->menuActions().isEmpty())
+            menu->addSeparator();
+        auto *manage = menu->addAction(AppI18n::text("管理常用包"));
+        connect(manage, &QAction::triggered, this, [this]() {
+            m_sidebarToggle->setChecked(true);
+            for (QWidget *parent = m_packetList->parentWidget(); parent; parent = parent->parentWidget()) {
+                if (auto *card = qobject_cast<ExpandSettingCard *>(parent)) {
+                    card->setExpanded(true);
+                    m_sideScroll->ensureWidgetVisible(card, 0, 0);
+                    break;
+                }
+            }
+        });
+        connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+        menu->exec(packets->mapToGlobal(QPoint(0, 0)), true, MenuAnimationType::PullUp);
+    });
+    m_sendButton = new PrimaryPushButton(icon(FluentIcon::Send), AppI18n::text("发送"), section);
     AppUi::setFluentToolTip(m_sendButton, AppI18n::text("发送"), ToolTipPosition::Left);
-    m_sendButton->setIconSize(QSize(40, 40));
-    setFixedControlWidth(m_sendButton, 112);
-    m_sendButton->setMinimumHeight(112);
-    sendRow->addWidget(m_sendButton);
+    m_sendButton->setIconSize(QSize(16, 16));
+    m_sendButton->setFixedHeight(CompactControlHeight);
+    sendRow->addWidget(m_sendButton, 0, Qt::AlignVCenter);
 
     root->addLayout(sendRow);
 
@@ -491,6 +579,21 @@ QWidget *WorkbenchPage::createSendSection()
     updateSendModeButton();
 
     return section;
+}
+
+void WorkbenchPage::setTerminalDisplay(QWidget *display)
+{
+    const QSignalBlocker rawBlocker(m_rawDataButton);
+    const QSignalBlocker plotBlocker(m_plotButton);
+    const QSignalBlocker canvasBlocker(m_canvasButton);
+    m_rawDataButton->setChecked(display == m_rawDataView);
+    m_plotButton->setChecked(display == m_plotTabs);
+    m_canvasButton->setChecked(display == m_canvas);
+    if (display != m_terminalView)
+        hideTerminalSearchBar();
+    m_terminalDisplay->setCurrentWidget(display);
+    if (display == m_terminalView)
+        flushPendingLines();
 }
 
 void WorkbenchPage::updateSendModeButton()
