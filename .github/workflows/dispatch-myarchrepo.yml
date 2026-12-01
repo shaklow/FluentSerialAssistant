@@ -1,0 +1,31 @@
+name: Dispatch myarchrepo import
+
+on:
+  workflow_run:
+    workflows: [Arch Linux package]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    name: Trigger x86_64 import
+    if: >-
+      github.repository == 'shaklow/FluentSerialAssistant' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == 'main' &&
+       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Trigger signing in my-arch-repo
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
+        run: |
+          : "${GH_TOKEN:?Set ERHAI_REPO_DISPATCH_TOKEN with Actions write access to shaklow/my-arch-repo}"
+          gh workflow run build.yml --repo shaklow/my-arch-repo --ref main -f fluentserial_only=true

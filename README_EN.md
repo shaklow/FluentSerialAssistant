@@ -65,7 +65,7 @@ fluent-serial-assistant
 
 The package version includes the source version, commit count, and short hash. Artifacts are retained for 14 days. The package uses system Qt 6.12 or later and includes `FluentSerialAssistant`, `fluentserial-cli`, `fluentserial-mcp`, and a desktop launcher. Documentation is under `/usr/share/doc/fluent-serial-assistant`. Update Arch before installation and install a newer Arch package to update the app; the in-app DEB installer does not apply to this package.
 
-Successful `main` builds in `shaklow/FluentSerialAssistant` also publish an x86_64 input for [myarchrepo](https://github.com/shaklow/my-arch-repo). The repository checks and signs new packages every half hour. With the repository configured, run `sudo pacman -Syu myarchrepo/fluent-serial-assistant` to install or update.
+Successful `main` builds in `shaklow/FluentSerialAssistant` publish an x86_64 input and trigger [myarchrepo](https://github.com/shaklow/my-arch-repo) to import and sign it. `ERHAI_REPO_DISPATCH_TOKEN` needs Actions read and write access to the package repository. With the repository configured, run `sudo pacman -Syu myarchrepo/fluent-serial-assistant` to install or update.
 
 To build locally, initialize the submodule at the repository root, then run as a regular user:
 
