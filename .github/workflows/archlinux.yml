@@ -14,10 +14,14 @@ concurrency:
 
 jobs:
   package:
-    name: Arch Linux x86_64
-    runs-on: ubuntu-24.04
+    name: Arch Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     container:
-      image: archlinux:base-devel
+      image: ${{ matrix.arch == 'aarch64' && 'menci/archlinuxarm:base-devel' || 'archlinux:base-devel' }}
     defaults:
       run:
         shell: bash
@@ -29,6 +33,12 @@ jobs:
     steps:
       - name: Install build dependencies
         run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          if [[ $(uname -m) == aarch64 ]]; then
+            sed -i 's/^CheckSpace/#CheckSpace/;s/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf
+            pacman-key --init
+            pacman-key --populate
+          fi
           pacman -Syu --noconfirm --needed \
             base-devel git cmake ninja python desktop-file-utils ttf-dejavu \
             qt6-base qt6-svg qt6-serialport qt6-5compat qt6-declarative
@@ -61,6 +71,7 @@ jobs:
         run: |
           packages=(dist/*.pkg.tar.zst)
           test "${#packages[@]}" -eq 1
+          [[ ${packages[0]} == *-${{ matrix.arch }}.pkg.tar.zst ]]
           pacman -U --noconfirm "${packages[0]}"
           desktop-file-validate /usr/share/applications/io.github.txp666.FluentSerialAssistant.desktop
 
@@ -110,7 +121,7 @@ jobs:
       - name: Upload Arch Linux package
         uses: actions/upload-artifact@v7
         with:
-          name: fluent-serial-assistant-archlinux-x86_64-${{ github.sha }}
+          name: fluent-serial-assistant-archlinux-${{ matrix.arch }}-${{ github.sha }}
           path: |
             dist/*.pkg.tar.zst
             dist/SHA256SUMS
@@ -118,12 +129,16 @@ jobs:
           retention-days: 14
 
   publish:
-    name: Publish x86_64 input for myarchrepo
+    name: Publish ${{ matrix.arch }} input for myarchrepo
     needs: package
     if: >-
       github.repository == 'shaklow/FluentSerialAssistant' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -131,7 +146,7 @@ jobs:
       - name: Download the tested package
         uses: actions/download-artifact@v8
         with:
-          name: fluent-serial-assistant-archlinux-x86_64-${{ github.sha }}
+          name: fluent-serial-assistant-archlinux-${{ matrix.arch }}-${{ github.sha }}
           path: dist
 
       - name: Publish an importable prerelease
@@ -141,11 +156,11 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          packages=(fluent-serial-assistant-*-x86_64.pkg.tar.zst)
+          packages=(fluent-serial-assistant-*-${{ matrix.arch }}.pkg.tar.zst)
           test "${#packages[@]}" -eq 1
           sha256sum --check --strict SHA256SUMS
-          tag="fluentserial-arch-x86_64-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tag="fluentserial-arch-${{ matrix.arch }}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" "${packages[0]}" SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --latest=false --title "Arch Linux x86_64 · $GITHUB_SHA" \
+            --prerelease --latest=false --title "Arch Linux ${{ matrix.arch }} · $GITHUB_SHA" \
             --notes "Built and tested by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

@@ -4,7 +4,7 @@ pkgname=fluent-serial-assistant
 pkgver=0.1.30
 pkgrel=14
 pkgdesc='Fluent Qt serial terminal with protocol analysis, plotting, CLI and MCP control'
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
 url='https://github.com/txp666/FluentSerialAssistant'
 license=('GPL-3.0-only')
 depends=('gcc-libs' 'glibc' 'qt6-base>=6.12' 'qt6-svg>=6.12'

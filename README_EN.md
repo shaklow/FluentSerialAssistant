@@ -55,7 +55,7 @@ The macOS build is not notarized by Apple. If macOS blocks it on first launch, c
 
 ### Arch Linux
 
-Every push, pull request, or manual run of **Arch Linux package** builds an x86_64 `.pkg.tar.zst` in the official Arch container, runs the tests, and checks the installed GUI, CLI, and MCP server. Download `fluent-serial-assistant-archlinux-x86_64-<commit>` from the successful GitHub Actions run's **Artifacts**, extract it, and install:
+Every push, pull request, or manual run of **Arch Linux package** builds native `.pkg.tar.zst` packages in Arch Linux (x86_64) and Arch Linux ARM (aarch64) containers, runs the tests, and checks the installed GUI, CLI, and MCP server. Download `fluent-serial-assistant-archlinux-<arch>-<commit>` from the successful GitHub Actions run's **Artifacts**, extract it, and install:
 
 ```bash
 sha256sum -c SHA256SUMS
@@ -65,7 +65,7 @@ fluent-serial-assistant
 
 The package version includes the source version, commit count, and short hash. Artifacts are retained for 14 days. The package uses system Qt 6.12 or later and includes `FluentSerialAssistant`, `fluentserial-cli`, `fluentserial-mcp`, and a desktop launcher. Documentation is under `/usr/share/doc/fluent-serial-assistant`. Update Arch before installation and install a newer Arch package to update the app; the in-app DEB installer does not apply to this package.
 
-Successful `main` builds in `shaklow/FluentSerialAssistant` publish an x86_64 input and trigger [myarchrepo](https://github.com/shaklow/my-arch-repo) to import and sign it. `ERHAI_REPO_DISPATCH_TOKEN` needs Actions read and write access to the package repository. With the repository configured, run `sudo pacman -Syu myarchrepo/fluent-serial-assistant` to install or update.
+Successful `main` builds in `shaklow/FluentSerialAssistant` publish inputs for both architectures and trigger [myarchrepo](https://github.com/shaklow/my-arch-repo) to import and sign them. `ERHAI_REPO_DISPATCH_TOKEN` needs Actions read and write access to the package repository. With the repository configured, run `sudo pacman -Syu myarchrepo/fluent-serial-assistant` to install or update.
 
 To build locally, initialize the submodule at the repository root, then run as a regular user:
 

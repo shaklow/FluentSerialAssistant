@@ -11,7 +11,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    name: Trigger x86_64 import
+    name: Trigger x86_64 and aarch64 imports
     if: >-
       github.repository == 'shaklow/FluentSerialAssistant' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||

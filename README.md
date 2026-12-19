@@ -53,7 +53,7 @@ macOS 版本未经 Apple 公证，首次打开被系统阻止时，请在“系�
 
 ### Arch Linux
 
-每次 push、PR 或手动运行 **Arch Linux package** 工作流，都会在官方 Arch 容器中构建 x86_64 的 `.pkg.tar.zst` 包、运行测试，并检查安装后的 GUI、CLI 和 MCP。成功后，在该次 GitHub Actions 运行的 **Artifacts** 下载 `fluent-serial-assistant-archlinux-x86_64-<commit>`，解压后安装：
+每次 push、PR 或手动运行 **Arch Linux package** 工作流，都会分别在原生 Arch Linux（x86_64）和 Arch Linux ARM（aarch64）容器中构建对应架构 的 `.pkg.tar.zst` 包、运行测试，并检查安装后的 GUI、CLI 和 MCP。成功后，在该次 GitHub Actions 运行的 **Artifacts** 下载 `fluent-serial-assistant-archlinux-<x86_64 或 aarch64>-<commit>`，解压后安装：
 
 ```bash
 sha256sum -c SHA256SUMS
@@ -63,7 +63,7 @@ fluent-serial-assistant
 
 包版本包含源码版本、提交计数和短哈希，产物保留 14 天。包使用系统 Qt 6.12 或更高版本，包含 `FluentSerialAssistant`、`fluentserial-cli`、`fluentserial-mcp` 和桌面启动器。文档位于 `/usr/share/doc/fluent-serial-assistant`。安装前先更新 Arch 系统；更新应用时安装新的 Arch 包，应用内的 DEB 自动安装流程不适用于此包。
 
-`shaklow/FluentSerialAssistant` 的 `main` 构建通过后，也会发布 x86_64 软件源输入包，并通过 `ERHAI_REPO_DISPATCH_TOKEN` 触发 [myarchrepo](https://github.com/shaklow/my-arch-repo#客户端配置) 导入和签名。该令牌只需对软件源仓库拥有 Actions 读写权限。已有软件源的用户可用 `sudo pacman -Syu myarchrepo/fluent-serial-assistant` 安装或升级。
+`shaklow/FluentSerialAssistant` 的 `main` 构建通过后，也会发布两个架构的 软件源输入包，并通过 `ERHAI_REPO_DISPATCH_TOKEN` 触发 [myarchrepo](https://github.com/shaklow/my-arch-repo#客户端配置) 导入和签名。该令牌只需对软件源仓库拥有 Actions 读写权限。已有软件源的用户可用 `sudo pacman -Syu myarchrepo/fluent-serial-assistant` 安装或升级。
 
 本地构建：在仓库根目录初始化子模块后，以普通用户执行：
 
